@@ -130,7 +130,7 @@ class CancellationTest(TxTestCase):
         self.assertIsNone(self.client.get(f"/api/v1/recruitments/{job.pk}").data["data"]["publisher"]["uid"])
         self.assertIsNone(self.client.get(f"/api/v1/announcements/{ad.pk}").data["data"]["author"]["uid"])
 
-    def test_withdrawal_and_anonymous_accepted_counts_survive_purge(self):
+    def test_anonymous_applications_keep_occupied_seats_and_are_counted_once(self):
         full_at = clock.now()
         full = make_recruitment(self.other, status="full", accepted_count=2, max_headcount=2, full_at=full_at)
         accepted = make_application(full, self.user, status="accepted")
@@ -147,28 +147,105 @@ class CancellationTest(TxTestCase):
         self.assertFalse(self.user.applications.exists())
         full.refresh_from_db()
         open_job.refresh_from_db()
-        self.assertEqual((full.status, full.accepted_count, full.anonymous_counts), ("full", 2, {"accepted": 1}))
-        self.assertEqual(open_job.anonymous_counts, {"withdrawn": 1})
+        self.assertEqual((full.status, full.accepted_count, full.anonymous_counts), ("full", 2, {}))
+        self.assertEqual(open_job.anonymous_counts, {})
+        pending.refresh_from_db()
+        accepted.refresh_from_db()
+        self.assertEqual((pending.status, accepted.status), ("withdrawn", "invalid"))
+        for app in (pending, accepted):
+            self.assertEqual((app.applicant_id, app.resume_file.name, app.resume_name, app.resume_type,
+                              app.resume_size, app.note), (None, "", "", None, None, None))
+            self.assertEqual(app.status_history.get().reason, "applicant_cancelled")
+        self.assertEqual(Notification.objects.filter(recipient=self.other, recruitment=full,
+                         type="anonymous_acceptance_invalidated", application__isnull=True).count(), 1)
         self.assertTrue(Notification.objects.filter(recipient=self.other, type="anonymous_withdrawal",
                                                     application__isnull=True, recruitment=open_job).exists())
         self.client.force_login(self.other)
-        self.assertEqual(self.client.get(f"/api/v1/recruitments/{full.pk}").data["data"]["application_counts"]["accepted"], 2)
+        counts = self.client.get(f"/api/v1/recruitments/{full.pk}").data["data"]["application_counts"]
+        self.assertEqual((counts["accepted"], counts["invalid"]), (1, 1))
         due = full_at + timedelta(days=180)
         self.assertTrue(purge_expired_applications(full.pk, now=due))
         self.assertFalse(purge_expired_applications(full.pk, now=due))
         full.refresh_from_db()
-        self.assertEqual((full.application_status_counts["accepted"], full.anonymous_counts), (2, {}))
+        self.assertEqual((full.application_status_counts["accepted"], full.application_status_counts["invalid"],
+                          full.anonymous_counts), (1, 1, {}))
+        self.assertFalse(Notification.objects.filter(type="anonymous_acceptance_invalidated").exists())
 
     def test_governance_delete_moves_anonymous_acceptance_to_invalid_once(self):
         job = make_recruitment(self.other, accepted_count=1, max_headcount=1, status="full", full_at=clock.now())
         make_application(job, self.user, status="accepted")
         cancel_account(self.user)
+        job.refresh_from_db()
+        self.assertEqual((job.status, job.accepted_count, job.max_headcount), ("full", 1, 1))
+        self.assertTrue(job.applications.filter(status="invalid", applicant__isnull=True).exists())
+        self.assertEqual(Notification.objects.filter(recruitment=job, type="anonymous_acceptance_invalidated").count(), 1)
         governance_delete_recruitment(make_user(is_admin=True), job.pk, reason="活动取消")
         job.refresh_from_db()
-        self.assertEqual((job.accepted_count, job.anonymous_counts), (0, {"invalid": 1}))
+        self.assertEqual((job.accepted_count, job.anonymous_counts), (0, {}))
         purge_expired_applications(job.pk, now=job.full_at + timedelta(days=180))
         job.refresh_from_db()
         self.assertEqual((job.application_status_counts["invalid"], job.application_status_counts["accepted"]), (1, 0))
+
+    def test_legacy_acceptance_is_preserved_without_fabricating_rows_or_notices(self):
+        job = make_recruitment(self.other, accepted_count=2, max_headcount=2, status="full", full_at=clock.now(),
+                               anonymous_counts={"accepted": 1})
+        make_application(job, self.user, status="accepted")
+        cancel_account(self.user)
+        job.refresh_from_db()
+        self.assertEqual((job.applications.count(), job.accepted_count, job.anonymous_counts), (1, 2, {"accepted": 1}))
+        governance_delete_recruitment(make_user(is_admin=True), job.pk, reason="活动取消")
+        job.refresh_from_db()
+        self.assertEqual(job.anonymous_counts, {"invalid": 1})
+        self.assertEqual(Notification.objects.filter(recruitment=job, type="anonymous_acceptance_invalidated").count(), 1)
+        purge_expired_applications(job.pk, now=job.full_at + timedelta(days=180))
+        job.refresh_from_db()
+        self.assertEqual((job.application_status_counts["invalid"], sum(job.application_status_counts.values())), (2, 2))
+
+    def test_multiple_anonymous_rows_keep_distinct_ids_and_hide_identity_and_files(self):
+        email, uid = self.user.email, self.user.uid
+        job = make_recruitment(self.other, anonymous_counts={"withdrawn": 3})
+        historical = make_application(make_recruitment(self.other, deleted_at=clock.now()), self.user, status="invalid")
+        previous = make_application(job, self.user, status="withdrawn")
+        current = make_application(job, self.user, note="私人说明", publisher_mark="hold", has_unseen_update=True)
+        another = make_user()
+        rejected = make_application(job, another, status="rejected", note="私人说明")
+        cancel_account(self.user)
+        cancel_account(another)
+        historical.refresh_from_db()
+        self.assertEqual((historical.applicant_id, historical.status), (None, "invalid"))
+        self.assertFalse(historical.status_history.exists())
+        self.assertFalse(Notification.objects.filter(recruitment=historical.recruitment).exists())
+        self.client.force_login(self.other)
+        rows = self.client.get(f"/api/v1/recruitments/{job.pk}/applications").data["data"]["items"]
+        self.assertEqual({(row["id"], row["status"]) for row in rows},
+                         {(previous.pk, "withdrawn"), (current.pk, "withdrawn"), (rejected.pk, "rejected")})
+        for row in rows:
+            self.assertEqual(row["applicant"], {"uid": None, "role": None, "name": "已注销用户", "nickname": "已注销用户"})
+            self.assertFalse(any(row["permissions"].values()))
+            url = f"/api/v1/applications/{row['id']}"
+            detail = self.client.get(url).data["data"]
+            self.assertTrue({"note", "resume", "publisher_mark", "has_unseen_update"}.isdisjoint(detail))
+            self.assertEqual(self.client.get(url + "/resume").status_code, 403)
+            self.assertEqual(self.client.post(url + "/accept", {}, format="json").status_code, 409)
+            self.assertEqual(self.client.post(url + "/read", {"seen_updated_at": row["updated_at"]}, format="json").status_code, 409)
+        self.assertEqual(self.client.get(f"/api/v1/users/{uid}", {"application_id": current.pk}).status_code, 404)
+        self.assertEqual(Notification.objects.filter(recipient=self.other, type="anonymous_withdrawal").count(), 1)
+        counts = self.client.get(f"/api/v1/recruitments/{job.pk}").data["data"]["application_counts"]
+        self.assertEqual((counts["withdrawn"], counts["rejected"]), (5, 1))
+        replacement = make_user(email=email)
+        self.client.force_login(replacement)
+        self.assertEqual(self.client.get("/api/v1/me/applications").data["data"]["total"], 0)
+        self.assertEqual(self.client.get(f"/api/v1/applications/{current.pk}").status_code, 404)
+
+    def test_overdue_processing_is_rejected_without_anonymous_withdrawal(self):
+        cutoff = clock.now() - timedelta(days=8)
+        job = make_recruitment(self.other, deadline=cutoff)
+        app = make_application(job, self.user)
+        cancel_account(self.user)
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.decided_at), ("rejected", cutoff + timedelta(days=7)))
+        self.assertEqual(app.status_history.get().reason, "auto_window")
+        self.assertFalse(Notification.objects.filter(recipient=self.other, type="anonymous_withdrawal").exists())
 
     def test_failed_audit_rolls_back_files_and_identity(self):
         app = make_application(make_recruitment(self.other), self.user)
@@ -183,3 +260,7 @@ class CancellationTest(TxTestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active)
         self.assertTrue(self.user.applications.filter(pk=app.pk).exists())
+        app.refresh_from_db()
+        self.assertEqual(app.status, "processing")
+        self.assertFalse(app.status_history.exists())
+        self.assertFalse(Notification.objects.filter(type="anonymous_withdrawal").exists())

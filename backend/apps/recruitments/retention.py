@@ -34,16 +34,16 @@ def remove_files(paths):
 
 def queue_file_removal(paths):
     """在移除引用的同一事务内登记文件，提交成功后执行首次删除。"""
+    paths = tuple(dict.fromkeys(p for p in paths if p))
+    if not paths:
+        return
     ResumeRemoval.objects.bulk_create([ResumeRemoval(path=p) for p in paths], ignore_conflicts=True)
     transaction.on_commit(partial(remove_files, paths), robust=True)
 
 
 def erase_applications(rows):
     """在招聘锁内移除明细，提交后删除文件；事务回滚时保留文件及原始记录。"""
-    paths = list(rows.order_by().values_list("resume_file", flat=True).distinct())
-    if not paths:
-        return
-    queue_file_removal(paths)
+    queue_file_removal(rows.order_by().values_list("resume_file", flat=True).distinct())
     detach_actors(AuditLog.objects.filter(target_type="application", target_id__in=rows.values("pk")))
     erase_notifications(Notification.objects.filter(application__in=rows))
     ApplicationStatusHistory.objects.filter(application__in=rows).delete()

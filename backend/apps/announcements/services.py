@@ -84,7 +84,7 @@ def _notify_deletion(announcement: Announcement, *, by_admin: bool, reason: str 
 
 
 def create_announcement(
-    *, actor, title, content, time_kind, event_at, link_url=None, recruitment=None,
+    *, actor, title, content, time_kind, event_at, link_url=None,
     submitted_by=None,
 ) -> Announcement:
     """创建公告并记录 announcement_publish 审计；要求操作者当前为管理员。
@@ -96,7 +96,6 @@ def create_announcement(
         time_kind: deadline 或 event。
         event_at: 与 time_kind 对应的时间。
         link_url: 可空的相关网站。
-        recruitment: 可空的关联招募对象。
         submitted_by: 可空的投稿人；审核通过生成的公告填写。
 
     Returns:
@@ -115,7 +114,6 @@ def create_announcement(
             time_kind=time_kind,
             event_at=event_at,
             link_url=link_url,
-            recruitment=recruitment,
         )
         record(
             actor=actor,

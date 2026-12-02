@@ -81,6 +81,7 @@ ALTER TABLE app_user ADD CONSTRAINT user_login_method_chk
 |---------|---------|------|-----|
 | id | BIGINT | PRIMARY KEY 自增 | 招募唯一标识 |
 | publisher_id | BIGINT | NOT NULL，FK → app_user.id | 发布者的`id`字段 |
+| announcement_id | BIGINT | 可空，FK → announcement.id，索引 | 发布时关联的公告。一条公告可对应多条招聘，公告物理删除时置空。 |
 | title | VARCHAR(100) | NOT NULL | 招募名称（竞赛/活动名称） |
 | type | VARCHAR(32) | NOT NULL，CHECK (type IN ('competition','activity','internship')) | 新写入仅限 `competition`、`activity`；数据库保留旧值 `internship` |
 | description | TEXT | NOT NULL | 招聘需求描述 |
@@ -94,7 +95,7 @@ ALTER TABLE app_user ADD CONSTRAINT user_login_method_chk
 | full_at | TIMESTAMPTZ | 可空 | 首次达到满员的时间；后续删除不清空、不重置 |
 | close_reason | VARCHAR(16) | 可空，CHECK (close_reason IN ('deadline','manual')) | 关闭原因：到期自动关闭 / 发布者手动关闭 |
 | deleted_at | TIMESTAMPTZ | 可空 | 软删除时间；常规招聘列表与详情排除已删除对象，授权申请历史仍可提供删除摘要 |
-| anonymous_counts | JSONB | 非空，默认空对象 | 已注销申请人按状态累计的计数，最终汇总时并入快照并清空 |
+| anonymous_counts | JSONB | 非空，默认空对象 | 旧版已删除申请的匿名计数，最终汇总时并入快照并清空 |
 | application_status_counts | JSONB | 可空 | 180 天到期后的最终五状态计数，已有最终快照不重算 |
 | applications_anonymized_at | TIMESTAMPTZ | 可空 | 最终汇总完成时间，与最终快照同时写入 |
 | created_at | TIMESTAMPTZ | NOT NULL | 发布时间 |
@@ -154,7 +155,7 @@ CREATE INDEX recruitment_cleanup_idx ON recruitment (id)
 6. “截止时间晚于当前时间且不超过一年”依赖 `now()`，无法用 CHECK 表达，放在 Django 的 `clean()` / serializer 中校验。
 7. 领域标签放在独立的 Tag 表（见 1.3），允许一个招聘挂多个标签。
 8. 招聘类型预设取值较少，后续新增类型只需调整 CHECK 约束并做一次迁移，不影响身份与权限核心规则。
-9. 以首次关闭、满员及删除中的最早时间计满 180 天，明细立即不可读。自然截止待补执行时使用 deadline。清理时锁定招聘，将注销匿名计数与剩余明细合并后保存。
+9. 以首次关闭、满员及删除中的最早时间计满 180 天，明细立即不可读。自然截止待补执行时使用 deadline。清理时锁定招聘，将旧版匿名计数与所有留存明细的最终状态合并后保存，每条申请只计一次。
 10. `accepted_count` 包含仍占用名额的匿名录取，注销不重开已满员招聘。招聘删除时占用数归零。
 
 ### 1.3 Tag 领域标签 与 RecruitmentTag联系表
@@ -186,18 +187,18 @@ RecruitmentTag：招聘与标签的多对多关系（Django 中用 `ManyToManyFi
 |---------|---------|------|-----|
 | id | BIGINT | PRIMARY KEY 自增 | 申请标识 |
 | recruitment_id | BIGINT | NOT NULL，FK → recruitment.id | 所申请的招聘 |
-| applicant_id | BIGINT | NOT NULL，FK → app_user.id | 留存期内的申请人，注销后移除明细 |
-| resume_file | VARCHAR(255) | NOT NULL | 简历文件存储路径（`FileField`），文件不在公开静态目录下 |
-| resume_name | VARCHAR(255) | NOT NULL | 原始文件名，仅用于展示 |
-| resume_size | INT | NOT NULL，`<= 10485760` | 文件大小（字节），上限 10MB |
-| resume_type | VARCHAR(8) | NOT NULL，CHECK (resume_type IN ('pdf','doc','docx')) | 文件格式 |
+| applicant_id | BIGINT | 可空，FK → app_user.id | 正常投递绑定本人，注销后置空并保留匿名条目 |
+| resume_file | VARCHAR(255) | NOT NULL | 私有文件存储路径，匿名条目为空字符串 |
+| resume_name | VARCHAR(255) | NOT NULL | 展示文件名，匿名条目为空字符串 |
+| resume_size | INT | 可空 | 正常上传为 1～10485760 字节，兼容历史零字节元数据。匿名条目为 NULL |
+| resume_type | VARCHAR(8) | 可空 | 正常投递为 pdf、doc 或 docx，匿名条目为 NULL |
 | note | TEXT | 可空 | 补充说明 |
 | status | VARCHAR(16) | NOT NULL，默认 'processing'，CHECK (status IN ('processing','accepted','rejected','withdrawn','invalid')) | 状态：processing(处理中), accepted(已接受), rejected(已拒绝), withdrawn(已撤回), invalid(已失效) |
 | publisher_mark | VARCHAR(16) | NOT NULL，默认 'none'，CHECK (publisher_mark IN ('none','hold')) | 发布者私有标记：none(未标记), hold(暂留)。仅发布者可见，申请人看不到 |
 | has_unseen_update | BOOLEAN | NOT NULL，默认 FALSE | 申请人修改申请后置为 TRUE，发布者查看后置为 FALSE（小红点） |
 | created_at | TIMESTAMPTZ | NOT NULL | 提交时间 |
 | updated_at | TIMESTAMPTZ | NOT NULL | 最近修改时间 |
-| decided_at | TIMESTAMPTZ | 可空 | 首次离开 processing 的时间（接受、拒绝、撤回、失效均算）；accepted → invalid 时保留原值。自动处理取业务时间，见 0 第 7 条。它不代表失效时间，失效时间见 `Recruitment.deleted_at` |
+| decided_at | TIMESTAMPTZ | 可空 | 首次离开 processing 的时间（接受、拒绝、撤回、失效均算）；accepted → invalid 时保留原值。自动处理取业务时间，见 0 第 7 条。失效时间见对应历史事件的 occurred_at |
 
 索引与约束：
 ```sql
@@ -216,9 +217,9 @@ CREATE INDEX application_applicant_idx ON application (applicant_id, created_at 
 
 #### 设计细节
 
-1. 状态机：`processing → accepted / rejected / withdrawn / invalid`。接受、拒绝、撤回后不能再进行常规处理；招聘删除时，允许 `accepted → invalid`。`decided_at` 仅在首次离开 processing 时写入，已接受后因删除失效不覆盖首次决定时间。processing → invalid 时 `decided_at` 取删除时刻，accepted → invalid 时保留首次决定时刻，因此查询“失效时间”一律读 `Recruitment.deleted_at`，不得读 `decided_at`。
+1. 状态机：`processing → accepted / rejected / withdrawn / invalid`。招聘删除或已录取申请人注销时也允许 `accepted → invalid`。首次决定时间保留；失效的业务时间见对应历史事件。
 2. “暂留”不是申请状态，而是发布者的私有标记（`publisher_mark='hold'`），此时 `status` 仍为 `processing`。
-3. `invalid`（已失效）用于招聘被删除时，处理中与已接受的申请。已拒绝、已撤回的申请保持原状态。
+3. 招聘删除使处理中和已接受申请失效。申请人注销时，处理中转已撤回，已接受转已失效，其他终态保留。`application_identity_resume_chk` 要求匿名行处于终态且已清除说明、暂留、未读标记及简历元数据。
 4. 重投：撤回后重新投递会生成新记录；撤回的旧记录保留，这样就不会和部分唯一索引冲突。
 5. 修改与撤回申请的条件：先在事务一补执行（0 第 7 条），再在事务二锁招聘、重新读取申请，要求申请仍为 `processing`、招聘未删除且当前仍在处理窗口内。加锁前读取申请只用来取得 `recruitment_id`，不用其状态作决定。招聘关闭后的七天内申请人仍可修改或撤回；到期自动拒绝后申请已不是 processing，自然不可再改。读取另受 180 天留存期限约束；状态处理与时间边界仍在锁内校验。
    修改申请：仅 `processing` 状态可修改，不限次数；修改操作写入 AuditLog，同时置 `has_unseen_update = TRUE` 并通知发布者。新文件先以独立存储名写入并校验；事务内锁招聘、重新校验申请状态后更新申请指向；事务提交成功后才删除旧文件；写入、校验或数据库事务失败时清理新文件。提交后若仅旧文件删除失败，不得清理已被申请引用的新文件，而应重试删除旧文件，最终不保留旧版本，禁止先覆盖或删除旧文件。首次提交同样先写入并校验文件，再事务内创建完整申请，失败时清理文件。若文件替换后旧文件删除失败，保留待删除记录。未入库上传发生进程中断时可能留下孤立文件，全目录扫描不在常规定时任务中。
@@ -347,7 +348,6 @@ ChatMessage：
 | time_kind | VARCHAR(16) | NOT NULL，CHECK (time_kind IN ('deadline','event')) | 时间类型：deadline(报名截止时间), event(活动时间) |
 | event_at | TIMESTAMPTZ | NOT NULL | 与 time_kind 对应的时间值 |
 | link_url | VARCHAR(500) | 可空 | 相关网站；格式由应用层校验 |
-| recruitment_id | BIGINT | 可空，FK → recruitment.id | 关联的招募（招募链接）；为空表示纯文字公告，PROTECT |
 | is_pinned | BOOLEAN | NOT NULL，默认 FALSE | 是否置顶；HTTP 不提供置顶能力、不参与排序，仅保留字段 |
 | created_at | TIMESTAMPTZ | NOT NULL | 发布时间 |
 | updated_at | TIMESTAMPTZ | NOT NULL | 最近编辑时间 |
@@ -363,8 +363,6 @@ ALTER TABLE announcement ADD CONSTRAINT announcement_time_kind_chk
 ```sql
 -- 未删除公告的组合索引，公开列表按发布时间与编号倒序
 CREATE INDEX announcement_list_idx ON announcement (is_pinned DESC, created_at DESC) WHERE deleted_at IS NULL;
--- 某招募被哪些公告引用
-CREATE INDEX announcement_recruitment_idx ON announcement (recruitment_id) WHERE recruitment_id IS NOT NULL;
 ```
 
 #### 设计细节
@@ -381,7 +379,7 @@ CREATE INDEX announcement_recruitment_idx ON announcement (recruitment_id) WHERE
 4. 列表按 `created_at DESC, id DESC` 稳定排序，不按 `is_pinned` 排序。
 5. `event_at` 为带时区合法值即可，不限制必须晚于当前时间；已过时间不自动等于已删除；`title`、`content`、`time_kind`、`event_at` 为必填。
 6. 直接发布不广播。两种删除均在同一事务内完成软删除、审计及发布人与投稿人的去重站内通知；治理删除另含处置原因。
-7. `recruitment_id` 指向的招募被软删除、关闭或满员后，公告仍保留；公告详情以 `recruitment_available` 表达链接可用性（关联存在且未删除），已删除招募的公开详情不因公告恢复。写入时该招募须存在且未删除；业务删除不物理删除 Recruitment 行，不破坏本表关联。
+7. 招聘在发布时可关联本公告。公告详情通过招聘的 `announcement_id` 分页查询相关招聘；任一方软删除都不会删除另一方。
 8. 公告不属于 Recruitment 的子类型，不进入招募的列表、搜索和定时任务。
 
 ### 1.10 AnnouncementSubmission 公告投稿
@@ -402,7 +400,7 @@ app_user >──< app_user                （通过 chat_conversation）
 chat_conversation 1 ──< chat_message
 app_user 1 ──< audit_log
 app_user 1 ──< announcement    （管理员发布）
-recruitment 1 ──< announcement        （可选，招募链接）
+announcement 1 ──< recruitment        （招聘可选关联一条公告）
 ```
 
 ## 3 未提供的数据能力
@@ -440,7 +438,7 @@ recruitment 1 ──< announcement        （可选，招募链接）
 | --- | --- |
 | 新表 | `application_status_history`：id 自增主键；`application_id` FK → application（PROTECT）；`recruitment_id` FK → recruitment（PROTECT）；`from_status`、`to_status` VARCHAR(16)；`reason` VARCHAR(32)（accept / reject_manual / withdraw / auto_full / auto_window / delete_invalid）；`actor_id` 可空 FK → app_user（空表示系统来源）；`occurred_at` TIMESTAMPTZ 为业务生效时间，`created_at` 为实际记录时间 |
 | 覆盖 | 接受、拒绝、撤回、满员自动拒绝、超时自动拒绝、删除失效；暂留不改变状态不入史。允许的状态/原因组合、操作者来源由 CHECK 约束，同一申请的相同流转由 UNIQUE 防重。 |
-| 边界 | 旧记录如无历史行，属于证据边界，不补写、不编造历史事件；`decided_at` 语义不变（失效时间仍取 `Recruitment.deleted_at`） |
+| 边界 | 旧记录如无历史行，属于证据边界，不补写、不编造历史事件；`decided_at` 语义不变（招聘删除失效时取 `Recruitment.deleted_at`） |
 | 验证 | 每种状态流转各写一条的单测；并发接受/撤回竞争下历史与状态一致；删除后 `accepted_count=0` 可由历史追溯 |
 
 ### 4.4 历史已删除招聘的人数修复（`recruitments.0003_stage4_rules`）
@@ -455,3 +453,9 @@ recruitment 1 ──< announcement        （可选，招募链接）
 ### 4.5 申请留存与账号注销
 
 新增账号注销时间及禁用约束、招聘匿名数量、简历待删除表和审计去标识编号。`applications.0004` 增加 `publisher_cancelled`，用于发布者注销时系统结束待处理申请，事件不记为人工拒绝。旧管理命令写入原因末尾的目标邮箱在迁移时移除，原审计对象与原因保留。公开账号标识、已删申请及文件无法从匿名统计反推或恢复。
+
+### 4.6 公告关联与匿名申请
+
+`recruitments.0006` 增加招聘的公告外键及索引。`announcements.0004` 在同一事务内核对并反向回填旧关联，再删除公告的旧列。若同一招聘被多条旧公告引用，迁移列出冲突双方编号并回滚；确认归属并处理冲突后重试。回退时同样拒绝将多条招聘截断为一条。
+
+`applications.0005` 允许注销后的申请解除身份及附件关联，登记 `applicant_cancelled` 自动历史事件。已被旧版本删除的明细继续使用原匿名汇总；新匿名行随正常明细一并到期清理。存在匿名行时拒绝回退至强制实名的旧表结构。

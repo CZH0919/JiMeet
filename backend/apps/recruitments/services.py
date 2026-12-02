@@ -3,6 +3,7 @@
 from django.db import transaction
 
 from apps.accounts.models import User
+from apps.announcements.models import Announcement
 from apps.applications.history import record_status_changes
 from apps.applications.models import Application, ApplicationHistoryReason
 from apps.audit import actions
@@ -172,7 +173,14 @@ def create_recruitment(user, *, data: dict):
         rules.validate_headcount(data.get("min_headcount"), data["max_headcount"])
         tags = _active_tags(data["tag_ids"])
         values = {field: data[field] for field in CONTENT_FIELDS if field in data}
-        recruitment = Recruitment.objects.create(publisher=user, **values)
+        announcement = None
+        if data.get("announcement_id") is not None:
+            announcement = Announcement.objects.select_for_update().filter(
+                pk=data["announcement_id"], deleted_at__isnull=True,
+            ).first()
+            if announcement is None:
+                raise ValidationFailed(details={"announcement_id": "公告不存在或已删除"})
+        recruitment = Recruitment.objects.create(publisher=user, announcement=announcement, **values)
         _replace_tags(recruitment, tags)
     return recruitment
 

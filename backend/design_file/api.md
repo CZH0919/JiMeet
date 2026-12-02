@@ -396,7 +396,7 @@ async function confirmPrivacyConsent() {
 成功返回 200，`data=null`。若服务无法安全撤销旧核验资格，会返回 503 并回滚注销。仅在成功后，客户端清空本人资料和聊天缓存，返回登录页。未登录为 401，CSRF 无效为 403，缺少确认、传入 `false`、字符串或额外字段为 400。请求仅作用于当前登录账号。退出登录仍使用 `POST /auth/logout`。
 
 - 注销立即使全部设备上的原账号会话、该邮箱的旧验证码与建号资格失效。原邮箱可重新验码注册，取得独立的普通账号。旧账号的姓名、昵称、邮箱、编号、密码及权限不再用于认证或联系。
-- 本人仍开放的招聘关闭。无人继续审核的申请终止处理并通知申请人，已有录取保留。本人投出的有效处理中申请按撤回计数并通知发布者，已接受申请转入匿名统计，已占名额保留。本人申请明细与简历访问立即撤销。
+- 本人仍开放的招聘关闭。无人继续审核的申请终止处理并通知申请人，已有录取保留。本人投出的申请在留存期内保留原编号，申请人显示为“已注销用户”。处理中（含暂留）转已撤回，已接受转已失效，两种变更分别通知发布者一次。已拒绝、已撤回、已失效保持原状态。立即清除身份关联、说明及简历。已占名额保留，已满员招聘继续满员。
 - 已发布的招聘及公告可显示“已注销用户”，其公开资料中 `uid`、`role` 为 null。前端隐藏联系入口。本人投稿及发出的聊天正文清除。其他参与者仍可读自己在留存期内发出的消息，此时 `recipient_uid` 为 null。不得将旧会话移交新账号。
 
 ## 5. 招募接口
@@ -417,6 +417,7 @@ async function confirmPrivacyConsent() {
 | type | 必填 | `competition` 或 `activity`，提交 `internship` 返回 400 |
 | description | 必填 | 去首尾空白后 1～5000 字的纯文本，不解释为 HTML |
 | note | 可省略，默认 null | 发布者的招聘补充说明，最多 1000 字。PATCH 省略时保留原值，传 null、空串或纯空白时清空。申请人投递时的同名字段属于该次申请 |
+| announcement_id | 可省略或传 null | 发布时可选一条已发布、未删除的公告。编号无效返回 400；PATCH 不接受此字段，修改其他字段时保留关联。 |
 | tag_ids | 必填 | 非空、不重复的正整数数组；每项须为当前启用标签 ID |
 | min_headcount | 可省略，默认 null | null 或正整数，非空时须不大于 max_headcount |
 | max_headcount | 必填 | 1～200 的整数；更新后不得低于 accepted_count |
@@ -432,6 +433,7 @@ PATCH 时用“已有值 + 提交值”一起验证人数范围；`min_headcount
   "type": "competition",
   "description": "招募熟悉 Python 的队员共同完成竞赛项目。",
   "tag_ids": [1],
+  "announcement_id": 42,
   "min_headcount": 2,
   "max_headcount": 3,
   "deadline": "2026-11-15T18:00:00+08:00"
@@ -447,9 +449,9 @@ PATCH 时用“已有值 + 提交值”一起验证人数范围；`min_headcount
 | PublicUser | `uid`、`nickname`、`role`；已注销的发布者以匿名资料展示，`uid`、`role` 为 null。不含用户数据库主键、姓名或邮箱 |
 | Tag | `id`、`name` |
 | RecruitmentSummary | `id`、`title`、`type`、`tags: Tag[]`、`min_headcount`（可空）、`max_headcount`、`accepted_count`、`status`、`is_deleted`、`deadline`、`publisher: PublicUser`、`created_at`、`updated_at` |
-| RecruitmentDetail | Summary 全部字段，加 `description`、`note`（可空）、`closed_at` / `full_at` / `close_reason`（可空）、`my_application`（可空）、`permissions`；仅发布者另有 `application_counts` |
+| RecruitmentDetail | Summary 全部字段，加 `description`、`note`（可空）、`announcement_id`（无关联或公告已删除时为 null）、`closed_at` / `full_at` / `close_reason`（可空）、`my_application`（可空）、`permissions`；仅发布者另有 `application_counts` |
 
-`my_application` 为本人最近一次可见申请的 `{id, status}`，没有可见申请时为 null。`application_counts` 返回五种状态的数量，清理前包含已注销申请人的匿名计数，清理后使用最终快照。
+`my_application` 为本人最近一次可见申请的 `{id, status}`，没有可见申请时为 null。`application_counts` 返回五种状态的数量，清理前汇总留存的申请及历史匿名统计，清理后使用最终快照。已录取者注销后的条目计入 invalid，已占名额仍计入 `accepted_count`。
 
 `permissions` 为 `can_apply`、`can_edit`、`can_close`、`can_delete`、`can_govern_delete`、`can_view_applications` 布尔值，以及 `apply_blocked_reason`（可空）。投递被阻止时，原因按本人投递、隐私未确认、投递窗口关闭、已有未撤回申请的校验顺序，取对应业务错误码。前端用于按钮展示；写请求必须重新鉴权及校验，不能信任客户端传来的权限。
 
@@ -474,6 +476,7 @@ PATCH 时用“已有值 + 提交值”一起验证人数范围；`min_headcount
   "updated_at": "2026-10-26T09:00:00+08:00",
   "description": "招募熟悉 Python 的队员共同完成竞赛项目。",
   "note": null,
+  "announcement_id": 42,
   "closed_at": null,
   "full_at": null,
   "close_reason": null,
@@ -494,7 +497,7 @@ PATCH 时用“已有值 + 提交值”一起验证人数范围；`min_headcount
 
 | 接口 | 输入与行为 | 成功 data |
 | --- | --- | --- |
-| GET /recruitments | `q`、`type`、`tag`、`status`、分页；默认展示所有未删除招募 | 分页 RecruitmentSummary |
+| GET /recruitments | `q`、`type`、`tag`、`status`、`announcement_id`、分页；默认展示所有未删除招募 | 分页 RecruitmentSummary |
 | GET /me/recruitments | 同上，额外限定发布者为当前用户；包括关闭与满员，不包括删除 | 分页 RecruitmentSummary |
 | GET /recruitments/{id} | 未删除的招募；不存在或已删除为 404 | RecruitmentDetail |
 | POST /recruitments | 第 5.2 节请求；新建招募与标签同一事务提交 | 201，RecruitmentDetail |
@@ -504,6 +507,8 @@ PATCH 时用“已有值 + 提交值”一起验证人数范围；`min_headcount
 | DELETE /admin/recruitments/{id} | **治理删除**：当前管理员可处置任意未删除状态的招聘；JSON `reason` 必填 1～500 字；与本人删除使用不同操作入口 | 200，null |
 
 `q` 对标题或描述做不区分大小写的包含搜索，去首尾空白，空串不筛选。`type/status` 为单一枚举，`tag` 为单个正整数标签 ID，多个条件取交集。无匹配标签正常返回空列表。公开列表和本人列表均按有效状态分为进行中、已满员、已关闭三组，依次展示。组内按 `created_at DESC, id DESC` 稳定排序。`type=activity` 包含历史实验室实习，兼容筛选 `type=internship` 仅匹配这些历史记录，返回的类型仍是 `activity`。类型、状态或标签参数空值/格式非法返回 400。
+
+`GET /recruitments?announcement_id=42` 分页返回该公告下未删除的招聘，关闭和满员记录仍按现有排序展示。有效公告无匹配项时返回 200 和空分页。编号格式无效返回 400，公告不存在或已删除返回 404。
 
 列表筛选、排序、详情的 `status` 使用同一时刻的有效状态：已满员优先，其余原 open 且到截止的表现为 closed。详情相应使用截止时间作为有效 `closed_at`，不把任务延迟当作仍可投递。写操作仍先调用既有补执行逻辑，再在锁内验证实际状态。
 
@@ -536,8 +541,9 @@ PATCH 时用“已有值 + 提交值”一起验证人数范围；`min_headcount
 | 申请人，processing/accepted/rejected | 可见 | 可见 | 可见 | 不返回 |
 | 申请人，withdrawn/invalid 或招聘已删除 | 可见 | 可见 | 可见，可下载仍保留的文件 | 不返回 |
 | 发布者，招聘未删除且申请为 processing/accepted | 可见，含申请人姓名 | 可见 | 可见 | 返回 |
-| 发布者，招聘未删除且申请为 rejected | 可见，含申请人姓名 | 可见 | 不返回，预览与下载均禁用（下载 403） | 返回 |
-| 发布者，申请为 withdrawn/invalid 或招聘已删除 | 可见，含申请人姓名 | 不返回 | 不返回，下载为 403 | 不返回 |
+| 发布者，申请人仍在册、招聘未删除且申请为 rejected | 可见，含申请人姓名 | 可见 | 不返回，预览与下载均禁用（下载 403） | 返回 |
+| 发布者，申请人仍在册、申请为 withdrawn/invalid 或招聘已删除 | 可见，含申请人姓名 | 不返回 | 不返回，下载为 403 | 不返回 |
+| 发布者，申请人已注销 | 可见，姓名及昵称均为“已注销用户”，uid、role 为 null | 不返回 | 不返回，下载为 403 | 不返回 |
 | 无业务关系的用户或管理员 | 404 | 不返回 | 不返回 | 不返回 |
 
 申请列表、详情、简历和相应联系入口共用第 9.1 节的留存边界。到期后列表移除该项，详情及下载返回 404。留存期内仍按上表裁剪字段和下载权限。
@@ -632,7 +638,7 @@ hold/unhold 在仍满足操作条件且标记已是目标值时返回当前记�
 
 ### 6.4 状态变更追溯
 
-状态变更持久化于 `application_status_history`，记录申请及招聘、前后状态、原因、操作者、业务生效时间与实际记录时间。覆盖接受、主动拒绝、撤回、满员或超时自动拒绝、发布者注销自动拒绝（`publisher_cancelled`）及删除失效；暂留、已阅和说明修改不产生状态变更行。事件与业务同事务提交，重复动作不重复写入。
+状态变更持久化于 `application_status_history`，记录申请及招聘、前后状态、原因、操作者、业务生效时间与实际记录时间。覆盖接受、主动拒绝、撤回、满员或超时自动拒绝、发布者注销自动拒绝（`publisher_cancelled`）、招聘删除失效及申请人注销撤回或录取失效（`applicant_cancelled`）。暂留、已阅和说明修改不产生状态变更行。事件与业务同事务提交，重复动作不重复写入。
 
 状态历史仅供受控审计。客户端通过申请详情读取当前结果。
 
@@ -655,6 +661,7 @@ Notification 对象为 `id`、`type`、`title`、`content`、`recruitment_id`（
 
 | type | 接收人及内容 | 关联 |
 | --- | --- | --- |
+| anonymous_acceptance_invalidated | 招聘发布者，提示原录取因申请人注销已失效且名额保留 | 仅招聘，打开该招聘的申请列表，到期随申请清理 |
 | anonymous_withdrawal | 招聘发布者，提示一份处理中申请因账号注销撤回 | 仅招聘，无申请人引用，到期随申请清理 |
 | application_submitted / application_updated / application_withdrawn | 招聘发布者；分别提示提交、修改或撤回 | 招聘及对应申请 |
 | application_accepted / application_rejected | 申请人；拒绝明确区分发布者主动拒绝、满员和七天处理期届满 | 招聘及对应申请 |
@@ -680,7 +687,7 @@ Notification 对象为 `id`、`type`、`title`、`content`、`recruitment_id`（
 
 ### 8.1 公告对象与发布删除
 
-Announcement 对象字段：`id`、`title`、`content`、`time_kind`（`deadline` 报名截止时间 / `event` 活动时间）、`event_at`、`link_url`（可空）、`recruitment_id`（可空）、`recruitment_available`（布尔，关联招募当前是否可用）、`is_pinned`（只读）、`created_at`、`updated_at`、`author`（PublicUser：`uid`、`nickname`、`role`）与 `permissions`。不返回 `real_id`、邮箱、投稿人等内部信息。
+Announcement 对象字段：`id`、`title`、`content`、`time_kind`（`deadline` 报名截止时间 / `event` 活动时间）、`event_at`、`link_url`（可空）、`is_pinned`（只读）、`created_at`、`updated_at`、`author`（PublicUser：`uid`、`nickname`、`role`）与 `permissions`。不返回 `real_id`、邮箱、投稿人等内部信息。
 
 `permissions` 区分两种删除入口：`can_edit` 恒为 `false`（公告不可编辑）、`can_delete`（当前管理员且为作者，本人删除入口）、`can_govern_delete`（当前管理员，治理删除入口）。写请求仍由服务端重新鉴权。
 
@@ -693,7 +700,7 @@ Announcement 对象字段：`id`、`title`、`content`、`time_kind`（`deadline
 | time_kind | 必填 | `deadline` 或 `event` |
 | event_at | 必填 | 带时区 ISO 8601；不限制必须晚于当前时间；已过时间不自动等于已删除 |
 | link_url | 可选，可显式 null | 最多 500 字，仅 `http://`、`https://` 绝对地址 |
-| recruitment_id | 可选，可显式 null | 正整数；写入时须存在且未删除；此后该招募被删除/关闭/满员不影响公告保留 |
+| recruitment_id | 旧客户端兼容 | 可省略或传 null。非空值返回 400，关联由发布招聘时的 announcement_id 建立。 |
 
 `is_pinned` 为数据库保留字段，HTTP 不提供置顶能力：不可写、不参与排序与筛选。未知字段、`is_pinned` 写入、只读字段提交均返回 400。
 
@@ -736,7 +743,7 @@ Announcement 对象字段：`id`、`title`、`content`、`time_kind`（`deadline
 - 写操作在行锁内重新读取对象并复核状态与权限；删除并发仅一次业务结果，后到请求按 404 处理，对象不会复活。
 - 管理员权限按请求实时读取；作者被撤销管理员权限后，发布、删除与治理删除全部拒绝（含其旧会话）。
 - 每次发布与删除在同一事务内写入审计（`target_type=announcement`）；治理删除的 `reason` 写入审计的 `reason`。**所有公告删除（本人删除与治理删除）均通知发布人与投稿人，两者相同只通知一次**；正常发布不产生站内通知或邮件。
-- 关联招募被删除、关闭或满员后公告仍保留；`recruitment_available` 表达链接当前可用性，已删除招募的详情不因公告而恢复可见。
+- 公告详情使用 `GET /recruitments?announcement_id={id}` 展示相关招聘列表。兼容期内公告响应的 `recruitment_id` 固定为 null，`recruitment_available` 固定为 false。公告删除后招聘仍可独立查看。
 
 ## 9. 状态与一致性规则
 
@@ -744,7 +751,7 @@ Announcement 对象字段：`id`、`title`、`content`、`time_kind`（`deadline
 
 - `now >= deadline` 停止新投递；未满员的关闭招募仅在 `now < closed_at + 7 天` 时允许处理已有申请及申请人修改/撤回，到七天边界自动拒绝剩余 processing。
 - 满员优先于关闭；处理中的申请被自动拒绝后不能修改或撤回。暂留不延长处理窗口。
-- 删除将 processing/accepted 转 invalid；已接受申请的 `decided_at` 保留首次决定时间，失效时间取招募的 `deleted_at`。
+- 删除将 processing/accepted 转 invalid；已接受申请的 `decided_at` 保留首次决定时间，招聘删除导致的失效时间取 `deleted_at`。已接受申请因申请人注销失效时，取 `applicant_cancelled` 历史事件的业务时间。
 - **申请留存**以首次关闭、满员、软删除中最早的非空时刻为起点。自然截止尚未补执行时按截止时间计算。满 180 天的当刻，申请列表、详情、简历、关联通知和首次联系来源即失效。清理任务将各状态数量写入招聘，再清除申请、状态历史、关联通知及相关历史邮件。文件删除失败保留重试任务，清理重跑不重复计数。独立审计至少保留一年，解除所清理申请与审计操作者的身份关联。
 - 读取不得清除未读标记。时间到期的展示状态、权限与筛选应一致；数据库状态补执行和通知由既有状态工具在写操作或同步命令中完成。
 

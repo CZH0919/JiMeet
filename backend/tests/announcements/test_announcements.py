@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
 
 from apps.accounts.models import User
 from apps.announcements import selectors, services
@@ -38,12 +37,11 @@ class AnnouncementTest(TxTestCase):
         self.admin = make_user(is_admin=True)
 
     def test_create_with_optional_fields_and_audit(self):
-        recruitment = make_recruitment(make_user())
-        a = _create(self.admin, link_url="https://example.com", recruitment=recruitment)
+        a = _create(self.admin, link_url="https://example.com")
         a.refresh_from_db()
         self.assertEqual(
-            (a.recruitment_id, a.link_url, a.is_pinned, a.submitted_by_id),
-            (recruitment.pk, "https://example.com", False, None),
+            (a.link_url, a.is_pinned, a.submitted_by_id),
+            ("https://example.com", False, None),
         )
         self.assertTrue(
             AuditLog.objects.filter(
@@ -51,7 +49,7 @@ class AnnouncementTest(TxTestCase):
             ).exists()
         )
         plain = _create(self.admin)
-        self.assertIsNone(plain.recruitment_id)
+        self.assertFalse(plain.recruitments.exists())
         self.assertIsNone(plain.link_url)
 
     def test_create_requires_current_admin(self):
@@ -159,8 +157,10 @@ class AnnouncementTest(TxTestCase):
         self.assertEqual(selectors.get_announcement(a.pk).pk, a.pk)
         self.assertIsNone(selectors.get_announcement(a.pk + 999))
 
-    def test_recruitment_is_protected(self):
-        recruitment = make_recruitment(make_user())
-        _create(self.admin, recruitment=recruitment)
-        with self.assertRaises(ProtectedError):
-            recruitment.delete()
+    def test_deleting_one_recruitment_preserves_announcement_and_other_links(self):
+        announcement = _create(self.admin)
+        first = make_recruitment(make_user(), announcement=announcement)
+        second = make_recruitment(make_user(), announcement=announcement)
+        first.delete()
+        self.assertEqual(list(announcement.recruitments.all()), [second])
+        self.assertEqual(selectors.get_announcement(announcement.pk), announcement)
