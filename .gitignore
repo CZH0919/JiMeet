@@ -5,9 +5,10 @@ node_modules/
 dist/
 dist-ssr/
 
-# 本地环境变量（.env 为演示配置，有意提交）
+# 根目录 .env 是前端演示配置，backend/.env 是后端私有运行配置
 .env.local
 .env.*.local
+/backend/.env
 
 # 日志
 *.log
