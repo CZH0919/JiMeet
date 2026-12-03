@@ -81,34 +81,31 @@ class AnnouncementAPITest(TxTestCase):
                 self.assertEqual(response.status_code, 400, label)
         self.assertEqual(Announcement.objects.count(), 0)
 
-    def test_create_accepts_past_event_and_valid_recruitment(self):
-        """AT-09-04：过去时间公告允许创建；合法关联招募与链接可用。"""
-        recruitment = make_recruitment(make_user())
+    def test_create_accepts_past_event_and_legacy_null(self):
+        """过去的活动时间和有效报名链接可正常发布。"""
         self.client.force_authenticate(user=self.admin)
         response = self.client.post(LIST_URL, valid_payload(
             event_at=(clock.now() - timedelta(days=1)).isoformat(),
             link_url="https://example.com/form",
-            recruitment_id=recruitment.pk,
+            recruitment_id=None,
         ), format="json")
         self.assertEqual(response.status_code, 201)
         data = response.data["data"]
-        self.assertTrue(data["recruitment_available"])
-        self.assertEqual(data["recruitment_id"], recruitment.pk)
+        self.assertFalse(data["recruitment_available"])
+        self.assertIsNone(data["recruitment_id"])
         self.assertEqual(data["author"]["uid"], self.admin.uid)
         self.assertEqual(
             data["permissions"],
             {"can_edit": False, "can_delete": True, "can_govern_delete": True},
         )
 
-    def test_recruitment_availability_follows_recruitment_deletion(self):
+    def test_announcement_rejects_even_an_existing_recruitment(self):
         recruitment = make_recruitment(make_user())
         self.client.force_authenticate(user=self.admin)
-        pk = self.client.post(LIST_URL, valid_payload(recruitment_id=recruitment.pk),
-                             format="json").data["data"]["id"]
-        recruitment.deleted_at = clock.now()
-        recruitment.save(update_fields=["deleted_at"])
-        data = self.client.get(detail_url(pk)).data["data"]
-        self.assertFalse(data["recruitment_available"])
+        result = self.client.post(LIST_URL, valid_payload(recruitment_id=recruitment.pk), format="json")
+        self.assertEqual(result.status_code, 400)
+        self.assertIn("recruitment_id", result.data["data"]["details"])
+        self.assertFalse(Announcement.objects.exists())
 
     def test_write_requires_admin(self):
         """AT-09-05：普通用户创建、删除、治理删除均 403。"""

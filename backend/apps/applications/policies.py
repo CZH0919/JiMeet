@@ -45,7 +45,7 @@ def _is_user(user, user_id) -> bool:
     Returns:
         bool: 是否匹配。
     """
-    return bool(user and user.is_authenticated and user.pk == user_id)
+    return bool(user_id is not None and user and user.is_authenticated and user.pk == user_id)
 
 
 def resolve_application_access(user, app, recruitment, now) -> ApplicationAccess:
@@ -72,6 +72,8 @@ def resolve_application_access(user, app, recruitment, now) -> ApplicationAccess
     relation = "publisher" if publisher else "applicant" if applicant else "none"
     if relation == "none" or details_expired(recruitment, now):
         return ApplicationAccess(relation, False, False, False, False, False)
+    if app.applicant_id is None:
+        return ApplicationAccess(relation, True, False, publisher, False, False)
     restricted = recruitment.deleted_at is not None or app.status in {ApplicationStatus.WITHDRAWN, ApplicationStatus.INVALID}
     publisher_resume_open = (
         recruitment.deleted_at is None

@@ -252,7 +252,8 @@ def perform_application_action(user, application_id: int, action: str, *, seen_u
         if action == "read":
             if recruitment.publisher_id != user.pk:
                 raise Forbidden("只有发布者可以确认申请修改")
-            if recruitment.deleted_at is not None or application.status in {ApplicationStatus.WITHDRAWN, ApplicationStatus.INVALID}:
+            if (application.applicant_id is None or recruitment.deleted_at is not None
+                    or application.status in {ApplicationStatus.WITHDRAWN, ApplicationStatus.INVALID}):
                 raise Conflict(ErrorCode.APPLICATION_NOT_PROCESSING, "该申请不能确认修改")
             if application.has_unseen_update and application.updated_at == seen_updated_at:
                 application.has_unseen_update = False

@@ -16,7 +16,6 @@ class Announcement(models.Model):
     - `title` / `content`: 竞赛或活动名称与正文（含报名方式等其他信息）
     - `time_kind` / `event_at`: 时间类型（报名截止或活动时间）及对应时间，均必填
     - `link_url`: 可空的相关网站，格式由应用层校验
-    - `recruitment`: 可空的关联招募，作为招募链接，PROTECT
     - `is_pinned`: 兼容字段，公告接口不接受置顶或按置顶排序
     - `created_at` / `updated_at` / `deleted_at`: 发布、最近编辑与软删除时间
 
@@ -46,15 +45,6 @@ class Announcement(models.Model):
     )
     event_at = models.DateTimeField("时间")
     link_url = models.CharField("相关网站", max_length=500, null=True, blank=True)
-    recruitment = models.ForeignKey(
-        "recruitments.Recruitment",
-        on_delete=models.PROTECT,
-        related_name="announcements",
-        verbose_name="关联招募",
-        null=True,
-        blank=True,
-        db_index=False,
-    )
     is_pinned = models.BooleanField("置顶", default=False, db_default=False)
     created_at = models.DateTimeField("发布时间", db_default=Now())
     updated_at = models.DateTimeField("更新时间", auto_now=True)
@@ -75,11 +65,6 @@ class Announcement(models.Model):
                 fields=["-is_pinned", "-created_at"],
                 condition=Q(deleted_at__isnull=True),
                 name="announcement_list_idx",
-            ),
-            models.Index(
-                fields=["recruitment"],
-                condition=Q(recruitment__isnull=False),
-                name="announcement_recruitment_idx",
             ),
         ]
 

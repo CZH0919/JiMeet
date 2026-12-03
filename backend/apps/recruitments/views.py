@@ -8,6 +8,7 @@ from apps.core.serializers import EmptyBodySerializer
 from apps.core.views import PrivateAPIView, validate_data
 from apps.recruitments import selectors, services
 from apps.recruitments.serializers import (
+    RecruitmentCreateSerializer,
     RecruitmentDeleteSerializer,
     RecruitmentGovernanceSerializer,
     RecruitmentDetailSerializer,
@@ -75,7 +76,7 @@ class RecruitmentListView(PrivateAPIView):
         """GET /api/v1/recruitments：浏览未删除招募。
 
         Args:
-            request: 已认证请求；可按 q、type、tag、status 筛选，使用 page/page_size 分页。
+            request: 已认证请求；可按 q、type、tag、status、announcement_id 筛选，使用 page/page_size 分页。
 
         Returns:
             Response: HTTP 200，data 含 items、page、page_size、total；开放招募优先，查询不写回到期状态。
@@ -89,7 +90,7 @@ class RecruitmentListView(PrivateAPIView):
         """POST /api/v1/recruitments：发布招募。
 
         Args:
-            request: JSON 必填 title、type、description、max_headcount、deadline、tag_ids，可选 min_headcount。
+            request: JSON 必填 title、type、description、max_headcount、deadline、tag_ids，可选 min_headcount、note、announcement_id。
 
         Returns:
             Response: HTTP 201，data 为包含当前权限的招募详情。
@@ -98,7 +99,7 @@ class RecruitmentListView(PrivateAPIView):
             ValidationError: 请求字段不符合 RecruitmentWriteSerializer，返回 400。
             ValidationFailed: 时间、人数或标签不合法，返回 400。
         """
-        data = validate_data(RecruitmentWriteSerializer, request.data)
+        data = validate_data(RecruitmentCreateSerializer, request.data)
         recruitment = services.create_recruitment(request.user, data=data)
         return created(_detail(recruitment, request.user, clock.now()))
 
@@ -110,7 +111,7 @@ class MyRecruitmentListView(PrivateAPIView):
         """GET /api/v1/me/recruitments：查询本人发布的未删除招募。
 
         Args:
-            request: 已认证请求；可按 q、type、tag、status 筛选，使用 page/page_size 分页。
+            request: 已认证请求；可按 q、type、tag、status、announcement_id 筛选，使用 page/page_size 分页。
 
         Returns:
             Response: HTTP 200，返回与公共招募列表结构一致的分页摘要，包括关闭和满员记录。
@@ -142,7 +143,7 @@ class RecruitmentDetailView(PrivateAPIView):
         """PATCH /api/v1/recruitments/{id}：由发布者修改招募。
 
         Args:
-            request: JSON 至少提供一个可写字段；字段集合与发布接口一致，不接受 URL 查询参数。
+            request: JSON 至少提供一个可写字段；announcement_id 仅在发布时指定，不接受 URL 查询参数。
             recruitment_id: 路径中的招募主键。
 
         Returns:

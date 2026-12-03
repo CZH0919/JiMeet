@@ -13,14 +13,14 @@ from django.db import connections, close_old_connections
 from django.test import override_settings
 
 from apps.accounts.cancellation import cancel_account
-from apps.applications.services import submit_application
+from apps.applications.services import perform_application_action, submit_application
 from apps.applications.models import Application, ApplicationStatusHistory, ResumeRemoval
 from apps.audit import actions
 from apps.audit.models import AuditLog
 from apps.audit.service import record
 from apps.core import clock
 from apps.core.choices import ApplicationStatus
-from apps.core.errors import NotAuthenticated
+from apps.core.errors import Conflict, NotAuthenticated
 from apps.notifications.models import EmailLog, Notification
 from apps.recruitments.retention import purge_expired_applications
 from tests.base import TxTestCase
@@ -143,9 +143,27 @@ class RetentionTest(TxTestCase):
 
         written, _ = self.race(submit, lambda: cancel_account(self.user))
         job.refresh_from_db()
-        self.assertEqual(job.anonymous_counts.get("withdrawn", 0), int(written))
-        self.assertFalse(job.applications.exists())
+        self.assertEqual(job.anonymous_counts, {})
+        self.assertEqual(job.applications.filter(applicant__isnull=True, status="withdrawn").count(), int(written))
+        self.assertFalse(job.applications.exclude(resume_file="").exists())
         self.assertFalse(list(self.root.rglob("*.pdf")))
+
+    def test_cancelled_applicant_file_retry_preserves_anonymous_record(self):
+        job = make_recruitment(self.owner, status="full", accepted_count=1, max_headcount=1, full_at=self.now)
+        app = make_application(job, self.user, status="accepted")
+        file = self.root / app.resume_file.name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b"%PDF-fixture")
+        with patch("apps.recruitments.retention.discard_resume", return_value=False):
+            cancel_account(self.user)
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.applicant_id, app.resume_file.name), ("invalid", None, ""))
+        self.assertTrue(file.exists())
+        self.assertEqual(ResumeRemoval.objects.count(), 1)
+        call_command("run_purge_applications", stdout=StringIO())
+        self.assertFalse(file.exists())
+        self.assertFalse(ResumeRemoval.objects.exists())
+        self.assertTrue(job.applications.filter(pk=app.pk).exists())
 
     def test_completed_legacy_snapshot_cannot_take_new_applications(self):
         job = make_recruitment(self.owner, applications_anonymized_at=self.now,
@@ -157,6 +175,27 @@ class RetentionTest(TxTestCase):
         denied = self.client.post(f"/api/v1/recruitments/{job.pk}/applications", {"resume": file}, format="multipart")
         self.assertEqual(denied.status_code, 409)
         self.assertFalse(job.applications.exists())
+
+    def test_acceptance_racing_cancellation_preserves_the_winning_decision(self):
+        job = make_recruitment(self.owner, max_headcount=1)
+        app = make_application(job, self.user)
+
+        def accept():
+            try:
+                perform_application_action(self.owner, app.pk, "accept")
+            except Conflict:
+                pass
+
+        self.race(accept, lambda: cancel_account(self.user))
+        job.refresh_from_db()
+        app.refresh_from_db()
+        outcomes = {"invalid": ("full", 1, "anonymous_acceptance_invalidated"),
+                    "withdrawn": ("open", 0, "anonymous_withdrawal")}
+        status, occupied, event = outcomes[app.status]
+        self.assertEqual((job.status, job.accepted_count, app.applicant_id), (status, occupied, None))
+        self.assertEqual(app.status_history.filter(reason="applicant_cancelled").count(), 1)
+        self.assertEqual(list(Notification.objects.filter(recipient=self.owner, type__startswith="anonymous_")
+                              .values_list("type", flat=True)), [event])
 
     def test_concurrent_purge_and_cancellation_count_once(self):
         job = make_recruitment(self.owner, accepted_count=1, max_headcount=1, full_at=self.end, status="full")

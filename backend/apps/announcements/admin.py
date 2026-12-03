@@ -9,7 +9,7 @@ class AnnouncementAdmin(admin.ModelAdmin):
 
     list_display = ("id", "title", "author", "time_kind", "event_at", "is_pinned", "deleted_at")
     list_filter = ("time_kind", "is_pinned")
-    raw_id_fields = ("author", "submitted_by", "recruitment")
+    raw_id_fields = ("author", "submitted_by")
 
     def has_add_permission(self, request):
         """禁止后台新增公告。"""

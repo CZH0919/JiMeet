@@ -165,6 +165,20 @@ class ApplicationConstraintsTest(TxTestCase):
             0,
         )
 
+    def test_anonymous_application_cannot_retain_identity_data_or_be_pending(self):
+        app = make_application(self.recruitment, self.applicant, status="withdrawn")
+        rows = Application.objects.filter(pk=app.pk)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            rows.update(applicant=None)
+        anonymous = dict(applicant=None, resume_file="", resume_name="", resume_size=None, resume_type=None)
+        rows.update(**anonymous)
+        for change in ({"note": "原说明"}, {"resume_name": "原文件名"}, {"resume_type": "pdf"},
+                       {"resume_size": 4}, {"resume_file": "resumes/original.pdf"}, {"publisher_mark": "hold"},
+                       {"has_unseen_update": True}, {"status": "processing", "decided_at": None}, {"status": "accepted"},
+                       {"applicant": self.applicant}):
+            with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
+                rows.update(**change)
+
     def test_only_one_non_withdrawn_application(self):
         for status in ("processing", "accepted", "rejected", "invalid"):
             with self.subTest(status=status):
