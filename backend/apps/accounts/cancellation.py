@@ -1,4 +1,5 @@
 """账号注销的业务事务及私有数据清除。"""
+from datetime import timedelta
 from uuid import uuid4
 
 from django.db import transaction
@@ -23,7 +24,7 @@ from apps.notifications.service import notify
 from apps.recruitments import rules, state
 from apps.recruitments.lifecycle import details_expired
 from apps.recruitments.models import Recruitment
-from apps.recruitments.retention import erase_applications, erase_notifications, purge_locked
+from apps.recruitments.retention import erase_notifications, purge_locked, queue_file_removal
 
 
 def _stop_publishing(job, moment):
@@ -61,23 +62,43 @@ def _stop_publishing(job, moment):
                    application=app, context={"reason_label": "发布者已注销，招聘已关闭，原录取结果保留"})
 
 
-def _erase_applicant(job, user, moment):
-    """移除该申请人的各次投递，按有效状态计入匿名统计，录取名额继续占用。"""
-    applications = job.applications.filter(applicant=user)
-    counts = job.anonymous_counts.copy()
-    withdrawn = False
-    for status in applications.order_by().values_list("status", flat=True):
-        status = rules.effective_application_status(status, job, moment)
-        if status == ApplicationStatus.PROCESSING:
-            status = ApplicationStatus.WITHDRAWN
-            withdrawn = True
-        counts[status] = counts.get(status, 0) + 1
-    if counts != job.anonymous_counts:
-        job.anonymous_counts = counts
-        job.save(update_fields=["anonymous_counts"])
-        erase_applications(applications)
-    if withdrawn and job.publisher.cancelled_at is None:
-        notify(recipient=job.publisher, type=types.ANONYMOUS_WITHDRAWAL, recruitment=job)
+def _anonymous_outcome(app, job, moment):
+    """返回匿名申请的终态、业务生效时间、历史原因和发布者通知类型。"""
+    status = rules.effective_application_status(app.status, job, moment)
+    if status == ApplicationStatus.PROCESSING:
+        return (ApplicationStatus.WITHDRAWN, moment, ApplicationHistoryReason.APPLICANT_CANCELLED,
+                types.ANONYMOUS_WITHDRAWAL)
+    if status == ApplicationStatus.ACCEPTED:
+        return (ApplicationStatus.INVALID, moment, ApplicationHistoryReason.APPLICANT_CANCELLED,
+                types.ANONYMOUS_ACCEPTANCE_INVALIDATED)
+    if status == ApplicationStatus.REJECTED and app.status == ApplicationStatus.PROCESSING:
+        if job.status == RecruitmentStatus.FULL:
+            return status, job.full_at, ApplicationHistoryReason.AUTO_FULL, None
+        end = rules.seven_day_deadline(job) or job.deadline + timedelta(days=7)
+        return status, end, ApplicationHistoryReason.AUTO_WINDOW, None
+    return status, app.decided_at or job.deleted_at or moment, None, None
+
+
+def _anonymize_applicant(job, user, moment):
+    """在招聘锁内清除投递者身份和附件，保留各次申请及其已占名额。"""
+    rows = job.applications.filter(applicant=user)
+    applications = list(rows.select_for_update().order_by("pk"))
+    if not applications:
+        return
+    queue_file_removal(app.resume_file.name for app in applications)
+    detach_actors(AuditLog.objects.filter(target_type="application", target_id__in=rows.values("pk")))
+    erase_notifications(Notification.objects.filter(application__in=rows))
+    for app in applications:
+        status, occurred_at, reason, event = _anonymous_outcome(app, job, moment)
+        if reason is not None:
+            record_status_changes(job, [app], to_status=status, reason=reason, occurred_at=occurred_at)
+        rows.filter(pk=app.pk).update(
+            applicant=None, resume_file="", resume_name="", resume_size=None, resume_type=None, note=None,
+            status=status, decided_at=app.decided_at or occurred_at, publisher_mark=PublisherMark.NONE,
+            has_unseen_update=False, updated_at=moment,
+        )
+        if event and job.publisher.cancelled_at is None:
+            notify(recipient=job.publisher, type=event, recruitment=job)
 
 
 def _unlink_public_records(user, moment):
@@ -135,7 +156,7 @@ def cancel_account(user):
             else:
                 if job.publisher_id == user.pk:
                     _stop_publishing(job, moment)
-                _erase_applicant(job, user, moment)
+                _anonymize_applicant(job, user, moment)
     _unlink_public_records(user, moment)
     _clear_chat(user, moment)
     AnnouncementSubmission.objects.filter(submitter=user).delete()

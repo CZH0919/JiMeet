@@ -18,7 +18,7 @@ def list_announcements():
     """
     return (
         Announcement.objects.filter(deleted_at__isnull=True)
-        .select_related("author", "recruitment")
+        .select_related("author")
         .order_by("-created_at", "-id")
     )
 

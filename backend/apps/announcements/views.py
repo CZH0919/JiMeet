@@ -17,7 +17,7 @@ from apps.announcements.serializers import (
     SubmissionRejectSerializer,
     SubmissionSerializer,
 )
-from apps.core.errors import Forbidden, NotFound, ValidationFailed
+from apps.core.errors import Forbidden, NotFound
 from apps.core.pagination import paginate
 from apps.core.responses import created, ok, page
 from apps.core.serializers import EmptyBodySerializer
@@ -37,7 +37,7 @@ def _load_or_404(announcement_id: int) -> Announcement:
     Raises:
         NotFound: 公告不存在或已删除。
     """
-    announcement = Announcement.objects.select_related("author", "recruitment").filter(
+    announcement = Announcement.objects.select_related("author").filter(
         pk=announcement_id, deleted_at__isnull=True
     ).first()
     if announcement is None:
@@ -58,30 +58,6 @@ def _require_author_admin(request, announcement) -> None:
     IsAdminFlag().has_permission(request, None)
     if announcement.author_id != request.user.pk:
         raise Forbidden("仅公告作者可执行该操作")
-
-
-def _resolve_recruitment(recruitment_id):
-    """解析关联招募；须存在且未删除。
-
-    Args:
-        recruitment_id: 招募主键或 None。
-
-    Returns:
-        Recruitment | None: 未删除的招募对象；None 原样返回。
-
-    Raises:
-        ValidationFailed: 招募不存在或已删除。
-    """
-    if recruitment_id is None:
-        return None
-    from apps.recruitments.models import Recruitment
-
-    recruitment = Recruitment.objects.filter(
-        pk=recruitment_id, deleted_at__isnull=True
-    ).first()
-    if recruitment is None:
-        raise ValidationFailed(details={"recruitment_id": "关联招募不存在或已删除"})
-    return recruitment
 
 
 class AnnouncementListView(PrivateAPIView):
@@ -114,7 +90,7 @@ class AnnouncementListView(PrivateAPIView):
 
         Args:
             request: JSON 必填 title、content、time_kind、event_at，
-                可选 link_url、recruitment_id；须为当前管理员。
+                可选 link_url，旧客户端可传空的 recruitment_id。
 
         Returns:
             Response: HTTP 201，data 为公告对象。
@@ -127,10 +103,8 @@ class AnnouncementListView(PrivateAPIView):
         serializer = AnnouncementCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         fields = dict(serializer.validated_data)
-        recruitment = _resolve_recruitment(fields.pop("recruitment_id", None))
-        announcement = services.create_announcement(
-            actor=request.user, recruitment=recruitment, **fields
-        )
+        fields.pop("recruitment_id", None)
+        announcement = services.create_announcement(actor=request.user, **fields)
         announcement = _load_or_404(announcement.pk)
         return created(
             AnnouncementSerializer(announcement, context={"request": request}).data

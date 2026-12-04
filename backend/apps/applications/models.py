@@ -55,7 +55,7 @@ class Application(models.Model):
     申请模型，对应 database.md 1.4 的 application 表。
 
     ### Attributes
-    - `recruitment` / `applicant`: 所属招聘与申请人，均不可为空
+    - `recruitment` / `applicant`: 所属招聘与申请人，申请人注销后解除身份关联
     - `resume_file` / `resume_name`: 私有简历路径与仅用于展示的原始文件名
     - `resume_size` / `resume_type`: 文件字节数（最多 10MB）与 pdf/doc/docx 格式
     - `note`: 可空的补充说明
@@ -78,7 +78,7 @@ class Application(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="applications",
-        verbose_name="申请人",
+        verbose_name="申请人", null=True, blank=True,
     )
     resume_file = models.FileField(
         "简历路径",
@@ -86,8 +86,8 @@ class Application(models.Model):
         storage=PrivateResumeStorage(),
     )
     resume_name = models.CharField("原始文件名", max_length=255)
-    resume_size = models.PositiveIntegerField("简历大小")
-    resume_type = models.CharField("简历格式", max_length=8, choices=ResumeType.choices)
+    resume_size = models.PositiveIntegerField("简历大小", null=True, blank=True)
+    resume_type = models.CharField("简历格式", max_length=8, choices=ResumeType.choices, null=True, blank=True)
     note = models.TextField("补充说明", null=True, blank=True)
     status = models.CharField(
         "状态",
@@ -136,6 +136,15 @@ class Application(models.Model):
                 ),
                 name="application_decided_chk",
             ),
+            models.CheckConstraint(
+                condition=(
+                    (Q(applicant__isnull=False, resume_size__isnull=False, resume_type__isnull=False) & ~Q(resume_file="") & ~Q(resume_name=""))
+                    | Q(applicant__isnull=True, status__in=["withdrawn", "invalid", "rejected"],
+                        resume_file="", resume_name="", resume_size__isnull=True, resume_type__isnull=True,
+                        note__isnull=True, publisher_mark="none", has_unseen_update=False)
+                ),
+                name="application_identity_resume_chk",
+            ),
             models.UniqueConstraint(
                 fields=["recruitment", "applicant"],
                 condition=~Q(status="withdrawn"),
@@ -173,6 +182,7 @@ class ApplicationHistoryReason(models.TextChoices):
     WITHDRAW = "withdraw", "撤回"
     AUTO_FULL = "auto_full", "满员自动拒绝"
     AUTO_WINDOW = "auto_window", "处理期限届满"
+    APPLICANT_CANCELLED = "applicant_cancelled", "申请人注销"
     PUBLISHER_CANCELLED = "publisher_cancelled", "发布者注销"
     DELETE_INVALID = "delete_invalid", "招聘删除失效"
 
@@ -201,14 +211,15 @@ class ApplicationStatusHistory(models.Model):
                 condition=(
                     Q(from_status="processing", to_status="accepted", reason="accept")
                     | Q(from_status="processing", to_status="rejected", reason__in=["reject_manual", "auto_full", "auto_window", "publisher_cancelled"])
-                    | Q(from_status="processing", to_status="withdrawn", reason="withdraw")
+                    | Q(from_status="processing", to_status="withdrawn", reason__in=["withdraw", "applicant_cancelled"])
+                    | Q(from_status="accepted", to_status="invalid", reason="applicant_cancelled")
                     | Q(from_status__in=["processing", "accepted"], to_status="invalid", reason="delete_invalid")
                 ),
                 name="app_history_transition_chk",
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(reason__in=["auto_full", "auto_window", "publisher_cancelled"], actor__isnull=True)
+                    Q(reason__in=["auto_full", "auto_window", "publisher_cancelled", "applicant_cancelled"], actor__isnull=True)
                     | (Q(reason__in=["accept", "reject_manual", "withdraw", "delete_invalid"]) & Q(actor__isnull=False))
                 ),
                 name="app_history_actor_chk",

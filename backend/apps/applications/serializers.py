@@ -182,7 +182,9 @@ class ApplicationSummarySerializer(serializers.ModelSerializer):
         if not access.can_view:
             raise ValueError("不能序列化未授权的申请")
         result = super().to_representation(instance)
-        if access.can_see_applicant_name:
+        if instance.applicant_id is None:
+            result["applicant"] = {"uid": None, "nickname": "已注销用户", "name": "已注销用户", "role": None}
+        elif access.can_see_applicant_name:
             result["applicant"]["name"] = instance.applicant.name
         if access.can_see_publisher_mark:
             result["publisher_mark"] = instance.publisher_mark

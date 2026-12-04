@@ -1,6 +1,6 @@
 from django.apps import apps
 from django.db import connection
-from django.db.models import ForeignKey, NOT_PROVIDED, PROTECT
+from django.db.models import ForeignKey, NOT_PROVIDED, PROTECT, SET_NULL
 
 from tests.base import TxTestCase
 
@@ -48,7 +48,8 @@ class SchemaTest(TxTestCase):
                             if field.db_default is not NOT_PROVIDED:
                                 self.assertIsNotNone(default)
                             if isinstance(field, ForeignKey):
-                                self.assertIs(field.remote_field.on_delete, PROTECT)
+                                deletion = SET_NULL if (table, field.column) == ("recruitment", "announcement_id") else PROTECT
+                                self.assertIs(field.remote_field.on_delete, deletion)
                                 self.assertIsNotNone(field.remote_field.related_name)
                     constraints = connection.introspection.get_constraints(
                         cursor,

@@ -4,6 +4,7 @@ from copy import copy
 
 from django.db.models import Case, CharField, Count, F, IntegerField, Prefetch, Q, Value, When
 
+from apps.announcements.models import Announcement
 from apps.applications.models import Application
 from apps.applications.policies import can_submit_application
 from apps.core.choices import ApplicationStatus, CloseReason, RecruitmentStatus, RecruitmentType
@@ -28,7 +29,7 @@ def _related_recruitments():
     Returns:
         QuerySet[Recruitment]: 尚未按删除状态或权限过滤的基础查询集。
     """
-    return Recruitment.objects.select_related("publisher").prefetch_related(
+    return Recruitment.objects.select_related("publisher", "announcement").prefetch_related(
         Prefetch("tags", queryset=Tag.objects.order_by("sort_order", "pk")),
     )
 
@@ -52,6 +53,11 @@ def list_recruitments(*, filters: dict, now, publisher=None):
             default=F("status"), output_field=CharField(),
         ),
     )
+    if "announcement_id" in filters:
+        announcement_id = filters["announcement_id"]
+        if not Announcement.objects.filter(pk=announcement_id, deleted_at__isnull=True).exists():
+            raise NotFound("公告不存在")
+        queryset = queryset.filter(announcement_id=announcement_id, announcement__deleted_at__isnull=True)
     if publisher is not None:
         queryset = queryset.filter(publisher=publisher)
     if filters.get("q"):

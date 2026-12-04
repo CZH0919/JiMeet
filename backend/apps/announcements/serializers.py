@@ -53,6 +53,12 @@ class AnnouncementCreateSerializer(StrictSerializer):
     link_url = StrictCharField(max_length=500, required=False, allow_null=True)
     recruitment_id = StrictIntegerField(required=False, allow_null=True, min_value=1)
 
+    def validate_recruitment_id(self, value):
+        """兼容旧客户端的空值，关联关系由发布招聘的一方建立。"""
+        if value is not None:
+            raise serializers.ValidationError("请在发布招聘时使用 announcement_id 关联公告")
+        return None
+
     def validate_link_url(self, value):
         """校验相关链接格式。"""
         return _validate_link_url(value)
@@ -107,12 +113,13 @@ class AnnouncementQuerySerializer(StrictQuerySerializer):
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):
-    """公告输出对象，含作者摘要、关联招募可用性与当前用户权限。"""
+    """公告输出对象，含作者摘要和当前用户权限。"""
 
     author = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
-    recruitment_id = serializers.IntegerField(read_only=True, allow_null=True)
-    recruitment_available = serializers.SerializerMethodField()
+    # 单招聘字段仅供旧客户端读取，相关招聘通过公告编号分页查询。
+    recruitment_id = serializers.IntegerField(read_only=True, default=None)
+    recruitment_available = serializers.BooleanField(read_only=True, default=False)
 
     class Meta:
         model = Announcement
@@ -137,22 +144,6 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "nickname": announcement.author.nickname,
             "role": announcement.author.public_role,
         }
-
-    def get_recruitment_available(self, announcement) -> bool:
-        """关联招募当前是否可用；未关联或已删除为 False。
-
-        Args:
-            announcement: 公告实例（须预加载 recruitment）。
-
-        Returns:
-            bool: 关联招募存在且未删除时为 True。
-        """
-        recruitment = announcement.recruitment
-        return (
-            announcement.recruitment_id is not None
-            and recruitment is not None
-            and recruitment.deleted_at is None
-        )
 
     def get_permissions(self, announcement) -> dict:
         """输出当前用户的操作入口权限，区分本人删除与治理删除。

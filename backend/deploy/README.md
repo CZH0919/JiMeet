@@ -13,7 +13,10 @@
    | `ALLOW_DEV_LOGIN`、`DJANGO_DEBUG`、`JIMEET_TRUST_HTTPS_PROXY` | 分别设为 `false`、`false`、`1`。仅在使用下述受限套接字和覆盖转发头的代理时开启信任 |
    | `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_USER`、`DB_PASSWORD` | 实际数据库连接参数。示例使用 Linux 主机网络，可连接主机回环地址上的数据库 |
    | `PRIVATE_FILE_ROOT` | 容器内设为 `/var/lib/jimeet/private`，持久卷仅对应用账号开放 |
-   | `JIMEET_SMTP_*` | 同济 SMTP 使用 465 端口、隐式 TLS，发件地址等于认证账号，密码使用客户端专用密码 |
+   | `JIMEET_SMTP_HOST`、`JIMEET_SMTP_PORT`、`JIMEET_SMTP_USE_SSL` | 阿里云邮件推送（DirectMail）华东 1（杭州）。依次设为 `smtpdm.aliyun.com`、`465`、`1`，连接使用隐式 TLS。 |
+   | `JIMEET_SMTP_USER`、`JIMEET_SMTP_FROM`、`JIMEET_SMTP_PASSWORD` | 前两项均填写同一个已启用的 DirectMail 发信地址。密码填写该地址的 SMTP 专用密码。 |
+
+   实际账号和专用密码仅在后端私有环境文件或部署密钥管理中保存，由指定部署负责人交接。禁止写入 Git 仓库或前端配置，也不得通过群聊发送或转发给其他人。更换配置后使用新环境重新创建后端容器。
 
 2. 由部署管理员创建运行目录。镜像以 UID 10001 运行，套接字组填写实际 Nginx worker 组。私有简历目录与前端静态目录分开。
 
