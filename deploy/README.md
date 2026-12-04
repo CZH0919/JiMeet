@@ -91,3 +91,14 @@ application and announcement records and checks password login, CSRF, resume
 access and administrator-only announcement publishing. Keep credentials outside
 the repository. `snapshot_staging.py` can capture existing record identifiers,
 statuses and private-file hashes before a migration and compare them afterward.
+
+## SMTP credentials: required for every deployment
+
+Keep SMTP account credentials only in restricted backend configuration on the
+server. Never put them in frontend code, VITE_* variables, browser assets, any Git
+repository, logs, screenshots, deployment handoff documents, or chat messages.
+Do not forward credentials to other people. Read them privately on the server
+when deploying; report only validation results. Do not copy another environment's
+database settings when transferring its SMTP configuration. Validate TLS and
+authentication using the deployed backend, and verify delivery only to an
+explicitly designated test recipient.
