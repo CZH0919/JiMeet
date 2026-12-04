@@ -171,7 +171,7 @@ if (
     MAILERS["registration"] = {
         "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
         "OPTIONS": {
-            "host": _env("JIMEET_SMTP_HOST", "smtp.tongji.edu.cn"),
+            "host": _env("JIMEET_SMTP_HOST", "smtpdm.aliyun.com"),
             "port": int(_env("JIMEET_SMTP_PORT", "465")),
             "username": REGISTRATION_FROM_EMAIL,
             "password": _env("JIMEET_SMTP_PASSWORD"),

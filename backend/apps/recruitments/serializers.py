@@ -68,6 +68,12 @@ class RecruitmentWriteSerializer(StrictSerializer):
         return attrs
 
 
+class RecruitmentCreateSerializer(RecruitmentWriteSerializer):
+    """发布时可关联一个未删除的正式公告。"""
+
+    announcement_id = StrictIntegerField(required=False, allow_null=True, min_value=1, max_value=MAX_RESOURCE_ID)
+
+
 class RecruitmentDeleteSerializer(StrictSerializer):
     """本人删除原因可选，管理员身份不改变该入口的权限。"""
 
@@ -86,6 +92,7 @@ class RecruitmentQuerySerializer(StrictQuerySerializer):
     q = serializers.CharField(required=False, allow_blank=True, default="")
     type = serializers.ChoiceField(choices=RecruitmentType.choices, required=False)
     status = serializers.ChoiceField(choices=RecruitmentStatus.choices, required=False)
+    announcement_id = QueryIntegerField(required=False, min_value=1, max_value=MAX_RESOURCE_ID)
     tag = QueryIntegerField(min_value=1, max_value=MAX_RESOURCE_ID, required=False)
     page = serializers.CharField(required=False, allow_blank=True)
     page_size = serializers.CharField(required=False, allow_blank=True)
@@ -136,16 +143,23 @@ class RecruitmentSummarySerializer(serializers.ModelSerializer):
 class RecruitmentDetailSerializer(RecruitmentSummarySerializer):
     """私有详情来自已鉴权的查询上下文，非发布者不返回申请计数。"""
 
+    announcement_id = serializers.SerializerMethodField()
     my_application = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
     application_counts = serializers.SerializerMethodField()
 
     class Meta(RecruitmentSummarySerializer.Meta):
         fields = RecruitmentSummarySerializer.Meta.fields + (
-            "description", "note", "closed_at", "full_at", "close_reason",
+            "description", "note", "announcement_id", "closed_at", "full_at", "close_reason",
             "my_application", "permissions", "application_counts",
         )
         read_only_fields = fields
+
+    def get_announcement_id(self, instance):
+        """返回仍可查看的关联公告编号。"""
+        if instance.announcement_id is not None and instance.announcement.deleted_at is None:
+            return instance.announcement_id
+        return None
 
     def get_my_application(self, instance):
         """读取当前用户的最新申请摘要。

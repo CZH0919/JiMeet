@@ -5,10 +5,10 @@
 ## 1. 模型与查询
 
 - `AnnouncementSubmission` 保存普通用户投稿、审核状态、领取人、批次及期限。通过后保存生成的公告引用；驳回时保存理由。
-- `Announcement` 保存发布管理员、可空投稿人、标题、纯文本正文、时间类型与时间值，以及可选的报名链接和招聘关联；作者和招聘外键采用 PROTECT。
+- `Announcement` 保存发布管理员、可空投稿人、标题、纯文本正文、时间类型与时间值，以及可选的报名链接。招聘通过可空的公告外键建立关联，同一公告可对应多条招聘。
 - `time_kind` 为 `deadline` 或 `event`；`event_at` 为带时区时间，不限制必须晚于当前时刻。报名说明可放入正文，链接仅接受 HTTP/HTTPS 绝对地址。
-- 列表仅返回未删除公告，按 `created_at DESC, id DESC` 稳定分页；预加载作者和关联招聘。保留 `is_pinned` 数据字段，HTTP 不提供置顶写入，也不按其排序。
-- 关联招聘被关闭、满员或软删除不删除公告。`recruitment_available` 仅表示该招聘存在且未删除，不表示其仍可投递申请。
+- 列表仅返回未删除公告，按 `created_at DESC, id DESC` 稳定分页；预加载作者。保留 `is_pinned` 数据字段，HTTP 不提供置顶写入，也不按其排序。
+- 招聘发布时可选择一条可见公告。公告详情通过 `GET /recruitments?announcement_id={id}` 分页查询未删除招聘；公告软删除后，招聘详情隐藏关联，招聘本身仍可查看。
 
 ## 2. 权限与事务
 
@@ -30,7 +30,7 @@
 | --- | --- |
 | `backend/apps/announcements/models.py`、`migrations/` | 模型、枚举约束、索引及迁移。 |
 | `backend/apps/announcements/selectors.py` | 未删除公告查询、稳定排序与关联预加载。 |
-| `backend/apps/announcements/serializers.py` | 严格输入校验、公开字段及关联招聘可用性输出。 |
+| `backend/apps/announcements/serializers.py` | 严格输入校验、公开字段及公告操作权限输出。 |
 | `backend/apps/announcements/services.py` | 锁内权限与状态复核、写入、审计和治理通知。 |
 | `backend/apps/announcements/views.py`、`urls.py` | HTTP 入口、会话与 CSRF 校验、分页及统一响应。 |
 | `backend/apps/notifications/` | 公告通知关联与读取，按事件校验收件人与发布人、投稿人的关系，并提供目标删除提示。 |

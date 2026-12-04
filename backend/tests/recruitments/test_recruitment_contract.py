@@ -1,6 +1,7 @@
 """招聘类型、补充说明与分页顺序在公开列表和本人视图中的一致性。"""
 from datetime import timedelta
 
+from apps.announcements.models import Announcement
 from apps.core import clock
 from apps.notifications.models import Notification
 from apps.recruitments.models import Recruitment
@@ -20,6 +21,42 @@ class RecruitmentContractTest(TxTestCase):
             "tag_ids": [make_tag().pk], "max_headcount": 5,
             "deadline": (clock.now() + timedelta(days=3)).isoformat(),
         }
+
+    def test_links_are_selected_at_publication_and_filtered_by_announcement(self):
+        def announcement(**fields):
+            return Announcement.objects.create(author=make_user(is_admin=True), title="活动", content="报名",
+                                               time_kind="event", event_at=clock.now(), **fields)
+
+        first, second = announcement(), announcement(submitted_by=make_user())
+        unrelated = make_recruitment(self.owner, announcement=second)
+        for value in ({}, {"announcement_id": None}):
+            result = self.client.post(self.url, dict(self.payload, **value), format="json")
+            self.assertEqual((result.status_code, result.data["data"]["announcement_id"]), (201, None))
+        deleted = make_recruitment(self.owner, announcement=first, deleted_at=clock.now())
+        jobs = []
+        for _ in range(2):
+            result = self.client.post(self.url, dict(self.payload, announcement_id=first.pk), format="json")
+            self.assertEqual((result.status_code, result.data["data"]["announcement_id"]), (201, first.pk))
+            jobs.append(result.data["data"]["id"])
+        for page, expected in enumerate(reversed(jobs), start=1):
+            data = self.client.get(self.url, {"announcement_id": first.pk, "page_size": 1, "page": page}).data["data"]
+            self.assertEqual((data["total"], [r["id"] for r in data["items"]]), (2, [expected]))
+        self.assertNotIn(deleted.pk, jobs)
+        self.assertEqual(self.client.get(self.url, {"announcement_id": second.pk}).data["data"]["items"][0]["id"], unrelated.pk)
+        self.assertEqual(self.client.get(self.url, {"announcement_id": first.pk, "q": "无匹配"}).data["data"]["total"], 0)
+        self.assertEqual(self.client.get(self.url, {"announcement_id": announcement().pk}).data["data"]["items"], [])
+        job_url = f"{self.url}/{jobs[0]}"
+        edited = self.client.patch(job_url, {"title": "新标题"}, format="json")
+        self.assertEqual(edited.data["data"]["announcement_id"], first.pk)
+        self.assertEqual(self.client.patch(job_url, {"announcement_id": second.pk}, format="json").status_code, 400)
+        first.deleted_at = clock.now()
+        first.save(update_fields=["deleted_at"])
+        for pk in (first.pk, second.pk + 999):
+            self.assertEqual(self.client.get(self.url, {"announcement_id": pk}).status_code, 404)
+            result = self.client.post(self.url, dict(self.payload, announcement_id=pk), format="json")
+            self.assertEqual(result.status_code, 400)
+            self.assertIn("announcement_id", result.data["data"]["details"])
+        self.assertIsNone(self.client.get(job_url).data["data"]["announcement_id"])
 
     def test_note_changes_are_distinct_from_application_and_notify_once(self):
         created = self.client.post(self.url, dict(self.payload, note="  周五集合  "), format="json")

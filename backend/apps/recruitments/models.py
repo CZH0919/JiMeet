@@ -21,6 +21,7 @@ class Recruitment(models.Model):
     - `full_at` / `deleted_at`: 首次满员时间与软删除时间
     - `application_status_counts` / `applications_anonymized_at`: 留存清理后的
       状态计数及完成时间，必须同时存在或为空
+    - `announcement`: 发布招聘时选择的可空公告，同一公告可以对应多条招聘
     - `tags`: 通过 RecruitmentTag 关联的领域标签
     - `created_at` / `updated_at`: 发布时间与最近修改时间
 
@@ -28,6 +29,10 @@ class Recruitment(models.Model):
     由应用层校验，状态流转由业务服务在招募行锁内执行。
     """
 
+    announcement = models.ForeignKey(
+        "announcements.Announcement", on_delete=models.SET_NULL,
+        related_name="recruitments", null=True, blank=True, verbose_name="关联公告",
+    )
     publisher = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recruitments",
         verbose_name="发布者", db_index=False,
