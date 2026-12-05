@@ -1,7 +1,13 @@
 # 远程开发环境（服务与数据库都在服务器，浏览器只做渲染）
 
 本文对应“组员建议”的落地方案：**代码、Django、Vite、PostgreSQL 全部跑在 Linux 服务器上，本地只保留浏览器和一条 SSH 隧道**。
-配置已于本次会话完成，可直接按第 3 节使用。
+配置已搭建并验证完成（2026-12-05），日常直接按下面三行使用；完整背景见第 2 节，验证过程见[远程开发环境记录](../Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)。
+
+```powershell
+cd D:\code\jimeet\jiyu
+./scripts/dev.ps1                 # 检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
+# 改了本地代码后：git commit，然后 ./scripts/sync-to-server.ps1
+```
 
 ---
 
@@ -44,7 +50,7 @@
 | 项 | 值 |
 | --- | --- |
 | SSH 别名 | `jiyu`（`~/.ssh/config` 中 `Host jiyu`，密钥 `~/.ssh/jiyu_ed25519`） |
-| 仓库目录 | `~/projects/jimeet`（git 克隆，`main` @ `808d0f1`） |
+| 仓库目录 | `~/projects/jimeet`（git 克隆，`main`，随 `sync-to-server.ps1` 更新） |
 | Python | 3.12.16，由 `uv` 安装在 `~/.local`（系统只有 3.10，Django 6.1.2 要求 ≥3.12），虚拟环境 `backend/.venv` |
 | Node | 20.20.2（系统自带），前端依赖用 `npm ci` 从 npmmirror 安装 |
 | PostgreSQL | 15.19 私有集群，数据目录 `~/pgdata`，端口 **55432**，只监听 127.0.0.1 |
@@ -53,6 +59,8 @@
 | Vite | `node_modules/.bin/vite --host 127.0.0.1 --port 5173 --strictPort` |
 | 进程管理 | tmux 会话 `jimeet`，窗口 `api` / `web` / `shell` |
 | 迁移 | 已执行 `migrate` 与 `seed_tags`（19 个标签） |
+| 发信 | `backend/.env` 的 DirectMail 三项已由账号持有人填入，`check_registration_mail` 认证通过（0 次投递，尚未实际发信） |
+| 启动脚本 | `scripts/dev.ps1`、`scripts/tunnel.ps1`、`scripts/sync-to-server.ps1`、`scripts/remote/*.sh`，见第 8 节 |
 | 测试账号 | 见第 3.3 节 |
 
 **为什么另起一个 55432 的库，而不用机器上已有的 5432**：
@@ -65,17 +73,20 @@
 
 ## 3. 日常使用
 
-### 3.1 启动隧道（每次开机/断线后）
+### 3.1 进入开发状态（每次开机、断线、服务器重启后）
 
-在本地仓库根目录：
+在本地仓库根目录，一条命令搞定：
 
 ```powershell
-./scripts/tunnel.ps1
+./scripts/dev.ps1
 ```
 
-窗口保持打开，浏览器访问 **http://127.0.0.1:5173** 即可。Ctrl+C 断开隧道（服务器上的服务不受影响）。
+它依次做三件事：检查服务器上 Django(8000)/Vite(5173) 是否正常 → 不在就整套拉起（约 5 秒）→ 建立隧道、健康检查通过后自动打开浏览器。
+运行期间**这个终端窗口就是隧道**，`Ctrl+C` 只断开隧道，服务器上的服务继续运行。
 
-> 若本地 5173 被占用（常见于还开着 `npm run dev`），先关掉本地 dev server，或 `./scripts/tunnel.ps1 -Port 5174`，然后访问 5174。
+只想手动建隧道时用 `./scripts/tunnel.ps1`（前台运行，参数同上）。
+
+> 本地 5173 被占用（常见于还开着 `npm run dev`）时，`dev.ps1` 会直接报错提醒；关掉本地 dev server，或改用 `./scripts/dev.ps1 -Port 5174` 并访问 5174。
 
 ### 3.2 服务器端服务
 
@@ -209,14 +220,17 @@ pg_dump -h 127.0.0.1 -p 55432 -U jimeet -Fc jimeet > ~/jimeet-$(date +%F).dump
 
 | 现象 | 原因与处理 |
 | --- | --- |
-| 浏览器打不开 127.0.0.1:5173 | 隧道断了。重开 `./scripts/tunnel.ps1`；确认窗口没关 |
-| 页面能开，接口 502/500 | 服务器上 Django 挂了。`ssh jiyu` 后跑 `dev_status.sh`，看 `tmux attach -t jimeet` 的 `api` 窗口 |
-| 本地 5173 端口被占用 | 关掉本地 `npm run dev`，或换本地端口 `./scripts/tunnel.ps1 -Port 5174` |
+| 浏览器打不开 127.0.0.1:5173 | 隧道断了。重开 `./scripts/dev.ps1`（会自动恢复）；确认终端窗口没关 |
+| 页面能开，接口 502/500 | 服务器上 Django 挂了。`./scripts/dev.ps1` 会自动拉起；仍失败则 `ssh jiyu` 后跑 `dev_status.sh`，看 `tmux attach -t jimeet` 的 `api` 窗口 |
+| `dev.ps1` 报“本地 5173 已被占用” | 还开着本地 `npm run dev`，关掉它；或 `./scripts/dev.ps1 -Port 5174` |
+| 改了代码页面没变 | 服务器跑的是自己的克隆副本，先 `git commit` 再 `./scripts/sync-to-server.ps1` |
+| 改了后端仍报旧行为 | `runserver` 偶尔不 reload，`ssh jiyu 'bash ~/projects/jimeet/scripts/remote/dev_down.sh; bash ~/projects/jimeet/scripts/remote/dev_up.sh'` |
 | 热更新不生效 | 确认地址是 `127.0.0.1:5173` 或 `localhost:5173`；浏览器控制台看 `@vite/client` 是否连上 WebSocket |
-| 注册发码 503 | SMTP 未配置，按 3.4 填 `backend/.env`；不影响已有账号密码登录 |
-| 服务器重启后全挂 | tmux 不随重启恢复，执行 `dev_up.sh` |
+| 注册发码 503 | 服务器 `backend/.env` 的 SMTP 未配置或填错，按 3.4 处理；不影响已有账号密码登录 |
+| `验证码 SMTP 不可用` | 密码填成了登录密码、地址未在 DirectMail 启用、或账号与发件地址不一致；重跑 `set_smtp.sh` |
+| 服务器重启后全挂 | tmux 不随重启恢复，执行 `dev.ps1`（或 `dev_up.sh`） |
 | `permission denied (publickey)` | 本地密钥不是 `~/.ssh/jiyu_ed25519`，或 `~/.ssh/config` 的 `Host jiyu` 被改过 |
-| 想彻底清空重来 | 停服务后 `rm -rf ~/pgdata && ./scripts/remote/dev_up.sh` 前需重新 `initdb`（见脚本头部）；改动代码则 `git reset --hard` |
+| 想彻底清空重来 | 停服务后 `rm -rf ~/pgdata`，再按 `dev_up.sh` 头部注释重新 `initdb`；代码侧用 `git -C ~/projects/jimeet reset --hard` |
 
 ---
 
@@ -224,6 +238,30 @@ pg_dump -h 127.0.0.1 -p 55432 -U jimeet -Fc jimeet > ~/jimeet-$(date +%F).dump
 
 - 8000 / 5173 / 55432 **全部只监听 127.0.0.1**，公网和同机其他用户都扫不到；没有改动任何防火墙或安全组。
 - `backend/.env` 与 `~/.pgpass_jimeet` 权限 0600，`backend/.env` 已在 `.gitignore` 中，不会进仓库。
-- 不要为了“让组员直接访问”把 5173 改成 `0.0.0.0` 或在安全组放行；要共享就各自建隧道（见第 8 节）。
+- 发信凭据只由账号持有人本人填入服务器文件，未写入前端、未提交、未在会话或文档中留存明文。
+- 不要为了“让组员直接访问”把 5173 改成 `0.0.0.0` 或在安全组放行；要共享就各自在本机建隧道（本地端口互不影响，可用 `-Port` 避让）。
 - 这台机器上 `/srv/jimeet-staging`、`/srv/jiMeet`、80/18081 端口属于其他人，本方案完全不触碰。
 - 私有库是**开发库**，随时可删；不要把这里的口令、密钥复用到正式部署。
+
+---
+
+## 8. 脚本清单
+
+本地（Windows PowerShell）：
+
+| 脚本 | 用途 | 常用参数 |
+| --- | --- | --- |
+| `scripts/dev.ps1` | 日常入口：检查服务器 → 必要时拉起 → 建隧道 → 打开浏览器 | `-Port 5174`、`-NoBrowser` |
+| `scripts/tunnel.ps1` | 只建隧道，前台运行 | `-Port`、`-RemotePort`、`-HostAlias` |
+| `scripts/sync-to-server.ps1` | 打包已提交的 `main` → scp → 服务器 `fetch` + 硬重置 | `-Branch`、`-HostAlias` |
+
+服务器（`~/projects/jimeet/scripts/remote/`，用 `bash` 调用）：
+
+| 脚本 | 用途 |
+| --- | --- |
+| `dev_up.sh` | 拉起私有 PostgreSQL → tmux 会话 `jimeet`（`api` / `web` / `shell`） |
+| `dev_down.sh` | 停 tmux 会话；`--with-db` 同时停私有 PostgreSQL |
+| `dev_status.sh` | 自检：tmux 窗口、数据库、三个端口、healthz、Vite、代码版本 |
+| `set_smtp.sh` | 交互式写入 DirectMail 三项（不回显），改写后重启并跑 `check_registration_mail` |
+
+退出码约定：`dev_up.sh` 在会话已存在时返回非零并提示先 `dev_down.sh`；`set_smtp.sh` 在 SMTP 认证失败时返回非零。

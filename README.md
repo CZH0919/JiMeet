@@ -85,14 +85,25 @@ cd backend && python manage.py check   # Django 系统检查
 
 ### 4.5 远程开发（服务与数据库都在服务器）
 
-除本地模式外，本项目还支持“服务器跑服务、本地浏览器经 SSH 隧道访问”的开发方式：代码、Django、Vite、PostgreSQL 全部在同一台 Linux 主机，本地只开一条 `ssh -L 5173:127.0.0.1:5173` 隧道。这种方式不依赖本机的 Node/Python/PostgreSQL，数据库改动直接落在服务器上。
+除本地模式外，本项目还支持“服务器跑服务、本地浏览器经 SSH 隧道访问”的开发方式：代码、Django、Vite、PostgreSQL 全部在同一台 Linux 主机，本地只开一条 `ssh -L 5173:127.0.0.1:5173` 隧道。这种方式不依赖本机的 Node/Python/PostgreSQL，数据库改动直接落在服务器上；隧道走页面同端口，HMR 也一并覆盖。
 
 ```powershell
-./scripts/tunnel.ps1                           # 本地建隧道，然后浏览器打开 http://127.0.0.1:5173
-./scripts/sync-to-server.ps1                   # 本地提交后，把代码同步到服务器
+./scripts/dev.ps1                 # 一条命令：检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
+./scripts/tunnel.ps1              # 只想建隧道（服务已确认在跑）时用
+./scripts/sync-to-server.ps1      # 本地 commit 之后，把代码同步到服务器副本
 ```
 
-服务器侧的启停与自检脚本在 `scripts/remote/`，完整说明（架构、账号、改代码的两种方式、常见问题）见[远程开发手册](docs/remote-dev.md)。
+| 脚本 | 作用 |
+| --- | --- |
+| `scripts/dev.ps1` | 日常入口。检查服务器端口与健康检查，缺进程就整套拉起，然后建隧道并打开浏览器；`-Port 5174` 换本地端口 |
+| `scripts/tunnel.ps1` | 只建隧道，前台运行，`Ctrl+C` 断开（服务器服务不受影响） |
+| `scripts/sync-to-server.ps1` | `git bundle` → scp → 服务器 `fetch` + 硬重置；前端由 Vite 热更新，后端由 `runserver` 自动 reload |
+| `scripts/remote/dev_up.sh` / `dev_down.sh` / `dev_status.sh` | 服务器侧整套启停与自检（tmux 会话 `jimeet`，窗口 `api` / `web` / `shell`） |
+| `scripts/remote/set_smtp.sh` | 交互式写入发信账号（输入不回显），写完自动重启并跑 `check_registration_mail` |
+
+注意两点：**服务器运行的是它自己的仓库副本**，本地改完必须 commit 并同步才会生效；**tmux 进程扛得住断 SSH，扛不住服务器重启**，重启后用 `dev.ps1` 拉起即可。
+
+验证码发信凭据只存在服务器的 `backend/.env`（`.gitignore`、0600），不写前端、不进仓库、不经他人转交。完整说明（架构图、端口、账号、两种改代码方式、排错表、安全边界）见[远程开发手册](docs/remote-dev.md)，本次环境搭建与验证过程见[远程开发环境记录](Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)。
 
 ## 5. 目录结构
 
@@ -101,7 +112,9 @@ cd backend && python manage.py check   # Django 系统检查
 ├─ src/                        前端源码（React + TS + Vite）
 ├─ public/                     静态资源（logo.png / favicon）
 ├─ backend/                    Django 后端、部署配置与接口文档
-├─ Project_Progress_Record/    各迭代的正式计划与交付记录
+├─ docs/                       开发说明文档（远程开发手册）
+├─ scripts/                    远程开发脚本（隧道 / 同步 / 服务器启停）
+├─ Project_Progress_Record/    各迭代的正式计划与交付记录（索引见其 README）
 ├─ file/                       开发环境配置与需求整理资料
 ├─ dist/                       前端构建产物（gitignore）
 └─ .env                        Vite 代理目标（DEV_API_TARGET）
@@ -172,9 +185,14 @@ src/
 | 学校 SSO | 两个 SSO 入口返回 501；正式注册通过同济邮箱验证码验证归属 |
 | 公告关键词搜索 | 后端 `/announcements` 未提供 `q` 参数，前端只做分页 |
 | 聊天留存 | 消息按服务端六个月规则清理；前端不缓存历史，刷新后以接口为准 |
+| 远程开发进程 | 服务器服务跑在 tmux 里，断 SSH、关本地电脑都不影响；服务器重启或进程崩溃后需用 `scripts/dev.ps1`（或 `scripts/remote/dev_up.sh`）重新拉起 |
+| 远程代码同步 | 服务器跑自己的仓库副本，本地提交后须执行 `scripts/sync-to-server.ps1` 才生效；未提交的改动不会被同步 |
+| 远程开发发信 | 验证码邮件依赖服务器 `backend/.env` 中的 DirectMail 凭据（仅账号持有人本人填写）；未配置时注册发码返回 503，已有账号密码登录不受影响 |
 
 ## 8. 交付记录
 
+- 远程开发环境搭建与验证记录：[`Project_Progress_Record/DevEnv/Record/remote_dev_environment.md`](Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)
+- 远程开发使用手册：[`docs/remote-dev.md`](docs/remote-dev.md)
 - Sprint 2 前端适配与验收记录：[`Project_Progress_Record/Sprint2_FrontEnd/Record/frontend_sprint2_delivery.md`](Project_Progress_Record/Sprint2_FrontEnd/Record/frontend_sprint2_delivery.md)
 - Sprint 3 前端适配与交付记录：[`Project_Progress_Record/Sprint3_FrontEnd/Record/frontend_sprint3_delivery.md`](Project_Progress_Record/Sprint3_FrontEnd/Record/frontend_sprint3_delivery.md)
 - 后端交付说明：[Sprint 3 最终交付](Project_Progress_Record/Sprint3_BackEnd/Record/stage_06_delivery.md)
