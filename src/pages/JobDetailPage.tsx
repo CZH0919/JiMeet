@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   CalendarClock,
   Clock3,
+  Megaphone,
   MessageSquare,
   Pencil,
   ShieldAlert,
@@ -122,7 +123,7 @@ export function JobDetailPage() {
     setBusy(true);
     try {
       await repo.admin.governRemoveJob(job.id, reason);
-      toast.success('已删除不合规内容，并通知发布者');
+      toast.success('招聘已删除，已通知发布者');
       setGovernOpen(false);
       navigate('/admin', { replace: true });
     } catch (e) {
@@ -172,7 +173,7 @@ export function JobDetailPage() {
             />
             <InfoItem
               icon={<Users size={15} />}
-              label="计划招募"
+              label="计划人数"
               value={job.minHeadcount ? `${job.minHeadcount}–${job.maxHeadcount} 人` : `${job.maxHeadcount} 人`}
               hint={`已接受 ${job.acceptedCount} 人`}
             />
@@ -195,6 +196,17 @@ export function JobDetailPage() {
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink2">{job.note}</p>
             </section>
           )}
+
+          {job.announcementId && (
+            <section className="mt-6">
+              <Link
+                to={`/announcements/${job.announcementId}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-4 py-2 text-sm text-ink transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                <Megaphone size={15} /> 查看关联公告
+              </Link>
+            </section>
+          )}
         </article>
 
         {/* 侧栏 */}
@@ -215,9 +227,11 @@ export function JobDetailPage() {
                 ) : (
                   <p className="truncate text-sm font-semibold text-ink">{job.publisher.name}</p>
                 )}
-                <p className="mt-0.5 flex items-center gap-1 text-xs text-ink2">
-                  <UserRound size={12} /> {job.publisher.id ? ROLE_LABEL[job.publisher.role] : '账号已注销'}
-                </p>
+                {!job.publisher.cancelled && (
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-ink2">
+                    <UserRound size={12} /> {ROLE_LABEL[job.publisher.role]}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -233,7 +247,7 @@ export function JobDetailPage() {
                   </Button>
                 </Link>
                 <Button variant="secondary" className="w-full" loading={contacting} onClick={contactPublisher}>
-                  <MessageSquare size={15} /> 聊一聊
+                  <MessageSquare size={15} /> 发消息
                 </Button>
               </div>
             )}
@@ -252,13 +266,13 @@ export function JobDetailPage() {
               ) : applyOk ? (
                 <>
                   <Button size="lg" className="w-full" onClick={() => setApplyOpen(true)}>
-                    申请加入
+                    提交申请
                   </Button>
                 </>
               ) : (
                 <>
                   <Button size="lg" className="w-full" disabled>
-                    申请加入
+                    提交申请
                   </Button>
                   {applyReason && <p className="mt-2 text-center text-xs text-ink2">{applyReason}</p>}
                 </>
@@ -274,20 +288,20 @@ export function JobDetailPage() {
                 {canViewApps && (
                   <Link to={`/jobs/${job.id}/applications`}>
                     <Button variant="secondary" className="w-full">
-                      <Users size={15} /> 招聘申请管理（{job.applicationCount}）
+                      <Users size={15} /> 申请管理（{job.applicationCount}）
                     </Button>
                   </Link>
                 )}
                 {canEdit && (
                   <Link to={`/jobs/${job.id}/edit`}>
                     <Button variant="secondary" className="w-full">
-                      <Pencil size={15} /> 编辑修改
+                      <Pencil size={15} /> 编辑
                     </Button>
                   </Link>
                 )}
                 {canClose && (
                   <Button variant="secondary" className="w-full" onClick={() => setCloseOpen(true)}>
-                    手动关闭招聘
+                    关闭招聘
                   </Button>
                 )}
                 {canDeleteOwn && (
@@ -308,13 +322,13 @@ export function JobDetailPage() {
       {canGovern && (
         <section className="mt-5 rounded-lg border border-danger/25 bg-danger-soft/40 px-6 py-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-danger">
-            <ShieldAlert size={16} /> 内容治理
+            <ShieldAlert size={16} /> 管理员操作
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-ink2">
-            删除需填写原因并记入审计日志，受影响申请将失效。
+            删除招聘需填写原因，并通知发布者。
           </p>
           <Button variant="danger" size="sm" className="mt-3" onClick={() => setGovernOpen(true)}>
-            <Trash2 size={14} /> 删除该招聘
+            <Trash2 size={14} /> 管理员删除
           </Button>
         </section>
       )}
@@ -337,8 +351,8 @@ export function JobDetailPage() {
         title="删除招聘"
         description={
           affectedApplications > 0
-            ? `删除「${job.title}」不可恢复：当前有 ${affectedApplications} 份处理中/已接受的申请将转为已失效并通知申请人，发布者将失去这些简历的访问权限；已拒绝与已撤回记录保持原状态。`
-            : `删除「${job.title}」不可恢复：招聘将从列表移除，不能继续投递或处理申请。`
+            ? `删除「${job.title}」不可恢复：当前有 ${affectedApplications} 份处理中或已接受的申请将变为已失效，并通知申请人。`
+            : `删除「${job.title}」不可恢复：招聘将从列表移除，不能继续申请或处理。`
         }
         confirmText="确认删除"
         loading={busy}
@@ -348,7 +362,7 @@ export function JobDetailPage() {
 
       <Modal
         open={governOpen}
-        title="删除不合规内容"
+        title="删除招聘"
         onClose={() => setGovernOpen(false)}
         footer={
           <>
@@ -363,7 +377,7 @@ export function JobDetailPage() {
       >
         <div className="flex flex-col gap-3">
           <p className="text-sm leading-relaxed text-ink2">
-            你正在删除「{job.title}」。该操作会通知发布者并记入审计日志。
+            删除「{job.title}」并通知发布者，原因将写入审计日志。
           </p>
           <Field error={reasonErr ?? undefined} hint="1～500 字">
             <Textarea

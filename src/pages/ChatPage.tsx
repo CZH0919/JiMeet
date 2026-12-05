@@ -8,6 +8,7 @@ import { repo } from '@/data';
 import { fetchAllPages } from '@/data/fetchAll';
 import { ApiError } from '@/data/http/client';
 import { useAsync } from '@/features/useAsync';
+import { notifyChatUnreadChanged } from '@/features/useChatUnread';
 import { useSession } from '@/stores/session';
 import { toast } from '@/stores/toast';
 import { formatRelative } from '@/domain/format';
@@ -173,6 +174,7 @@ export function ChatPage() {
         if (updated > 0) {
           void refreshUnread();
           refreshList();
+          notifyChatUnreadChanged();
         }
       })
       .catch(() => {
@@ -262,7 +264,7 @@ export function ChatPage() {
               </span>
             )}
           </h1>
-          <p className="mt-1 text-sm text-ink2">与招聘发布者或申请人一对一沟通，内容仅双方可见</p>
+          <p className="mt-1 text-sm text-ink2">与招聘发布者或申请人沟通，内容仅双方可见</p>
         </div>
       </div>
 
@@ -297,7 +299,7 @@ export function ChatPage() {
             )}
             {!conversations.loading && !conversations.error && filtered.length === 0 && (
               <p className="px-4 py-6 text-center text-xs text-muted">
-                暂无会话，可从招聘详情「聊一聊」或申请列表发起
+                暂无会话，可从招聘详情或申请列表发消息
               </p>
             )}
             {filtered.map((c) => (

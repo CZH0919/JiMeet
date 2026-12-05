@@ -6,6 +6,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { HomePage } from '@/pages/HomePage';
 import { AnnouncementDetailPage } from '@/pages/AnnouncementDetailPage';
 import { AnnouncementFormPage } from '@/pages/AnnouncementFormPage';
+import { AnnouncementJobsPage } from '@/pages/AnnouncementJobsPage';
 import { JobsPage } from '@/pages/JobsPage';
 import { JobDetailPage } from '@/pages/JobDetailPage';
 import { JobFormPage } from '@/pages/JobFormPage';
@@ -43,6 +44,7 @@ export function App() {
         {/* 首页 = 通知公告 */}
         <Route path="/" element={<HomePage />} />
         <Route path="/announcements/:id" element={<RequireAuth><AnnouncementDetailPage /></RequireAuth>} />
+        <Route path="/announcements/:id/jobs" element={<RequireAuth><AnnouncementJobsPage /></RequireAuth>} />
         {/* 管理员直接发布；普通用户投稿（同一表单按身份分流） */}
         <Route path="/announcements/new" element={<RequireAuth><AnnouncementFormPage /></RequireAuth>} />
         <Route path="/announcements/:id/edit" element={<AnnouncementEditRedirect />} />

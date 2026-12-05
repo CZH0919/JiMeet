@@ -11,6 +11,8 @@ export interface CreateJobInput {
   minHeadcount: number | null;
   maxHeadcount: number | null;
   deadline: string;
+  /** 发布时可选一条已发布公告；编辑时后端不接受该字段 */
+  announcementId: number | null;
 }
 
 export interface AnnouncementInput {
@@ -19,11 +21,10 @@ export interface AnnouncementInput {
   timeKind: AnnouncementTimeKind;
   eventAt: string;
   linkUrl: string;
-  recruitmentId: number | null;
 }
 
-/** 普通用户投稿：不能关联招聘，其余字段与公告一致 */
-export type SubmissionInput = Omit<AnnouncementInput, 'recruitmentId'>;
+/** 普通用户投稿：字段与公告一致，关联由招聘一侧建立 */
+export type SubmissionInput = AnnouncementInput;
 
 /** 登录：password 与 code 恰好提供一种（后端二选一） */
 export interface LoginInput {
@@ -124,11 +125,11 @@ export function validateJobForm(input: CreateJobInput): FieldErrors<CreateJobInp
   if (!input.tags || input.tags.length === 0) errors.tags = '请至少选择一个相关标签';
 
   if (input.maxHeadcount == null) {
-    errors.maxHeadcount = '请输入计划招募人数';
+    errors.maxHeadcount = '请输入人数上限';
   } else if (!Number.isInteger(input.maxHeadcount) || input.maxHeadcount < 1) {
-    errors.maxHeadcount = '计划招募人数至少为 1';
+    errors.maxHeadcount = '人数上限至少为 1';
   } else if (input.maxHeadcount > LIMITS.headcount) {
-    errors.maxHeadcount = `计划招募人数不超过 ${LIMITS.headcount} 人`;
+    errors.maxHeadcount = `人数上限不超过 ${LIMITS.headcount} 人`;
   }
 
   if (input.minHeadcount != null) {
@@ -143,6 +144,10 @@ export function validateJobForm(input: CreateJobInput): FieldErrors<CreateJobInp
   else if (new Date(input.deadline).getTime() <= Date.now()) errors.deadline = '截止时间须晚于当前时间';
   else if (new Date(input.deadline).getTime() > Date.now() + MAX_DEADLINE_AHEAD_MS)
     errors.deadline = '截止时间不能晚于当前时间一年';
+
+  if (input.announcementId != null && (!Number.isInteger(input.announcementId) || input.announcementId <= 0)) {
+    errors.announcementId = '关联公告不合法';
+  }
 
   return errors;
 }
@@ -174,14 +179,10 @@ function validateAnnouncementFields(input: AnnouncementInput | SubmissionInput):
 
 /** 公告发布表单校验 */
 export function validateAnnouncementForm(input: AnnouncementInput): FieldErrors<AnnouncementInput> {
-  const errors = validateAnnouncementFields(input);
-  if (input.recruitmentId != null && (!Number.isInteger(input.recruitmentId) || input.recruitmentId <= 0)) {
-    errors.recruitmentId = '关联招聘 ID 不合法';
-  }
-  return errors;
+  return validateAnnouncementFields(input);
 }
 
-/** 普通用户投稿表单校验（不能关联招聘） */
+/** 普通用户投稿表单校验 */
 export function validateSubmissionForm(input: SubmissionInput): FieldErrors<SubmissionInput> {
   return validateAnnouncementFields(input) as FieldErrors<SubmissionInput>;
 }
