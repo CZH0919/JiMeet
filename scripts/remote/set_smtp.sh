@@ -65,12 +65,13 @@ fi
 
 if [ "${1:-}" != "--no-restart" ]; then
   echo >&2
-  echo "重启 Django 并检查 SMTP 连接/认证……" >&2
-  tmux send-keys -t "$SESSION:api" C-c 2>/dev/null || true
-  sleep 1
-  tmux send-keys -t "$SESSION:api" \
-    "set -a; . ./.env; set +a; .venv/bin/python manage.py runserver 127.0.0.1:8000" Enter
-  for _ in $(seq 1 30); do
+  echo "重启 Django / Vite 并检查 SMTP 连接与认证……" >&2
+  # 不用 tmux send-keys C-c：Django 退出后窗口会消失，后续命令会找不到窗口。
+  if tmux has-session -t "$SESSION" 2>/dev/null; then
+    tmux kill-session -t "$SESSION"
+  fi
+  bash "$REPO/scripts/remote/dev_up.sh"
+  for _ in $(seq 1 40); do
     if curl -sf -m 2 http://127.0.0.1:8000/api/v1/healthz >/dev/null 2>&1; then break; fi
     sleep 0.5
   done
