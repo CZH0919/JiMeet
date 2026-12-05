@@ -83,6 +83,17 @@ npm run build                     # 生产构建
 cd backend && python manage.py check   # Django 系统检查
 ```
 
+### 4.5 远程开发（服务与数据库都在服务器）
+
+除本地模式外，本项目还支持“服务器跑服务、本地浏览器经 SSH 隧道访问”的开发方式：代码、Django、Vite、PostgreSQL 全部在同一台 Linux 主机，本地只开一条 `ssh -L 5173:127.0.0.1:5173` 隧道。这种方式不依赖本机的 Node/Python/PostgreSQL，数据库改动直接落在服务器上。
+
+```powershell
+./scripts/tunnel.ps1                           # 本地建隧道，然后浏览器打开 http://127.0.0.1:5173
+./scripts/sync-to-server.ps1                   # 本地提交后，把代码同步到服务器
+```
+
+服务器侧的启停与自检脚本在 `scripts/remote/`，完整说明（架构、账号、改代码的两种方式、常见问题）见[远程开发手册](docs/remote-dev.md)。
+
 ## 5. 目录结构
 
 ```
