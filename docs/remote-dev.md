@@ -103,13 +103,56 @@ tmux attach -t jimeet                                 # 看日志；Ctrl+b d 退
 这两个账号是开发身份（`/auth/dev-login` 创建后初始化密码），**没有经过同济邮箱验证**，只用于本机联调。
 注册流程依赖阿里云 DirectMail 发信，当前 `backend/.env` 的 SMTP 字段为空，点「发送验证码」会返回 503——这是预期行为。
 
-需要真正走注册流程时，把 SMTP 四项填进 `~/projects/jimeet/backend/.env`（`JIMEET_SMTP_USER` / `JIMEET_SMTP_FROM` / `JIMEET_SMTP_PASSWORD`，账号与发件地址相同），然后重启 api 窗口：
+### 3.4 填写发信账号（只有账号持有人本人操作）
+
+**填在哪里：服务器上的 `~/projects/jimeet/backend/.env`**，只涉及三个变量：
+
+| 变量 | 内容 |
+| --- | --- |
+| `JIMEET_SMTP_USER` | 已启用的 DirectMail 发信地址（完整邮箱） |
+| `JIMEET_SMTP_FROM` | 与上一项**完全相同**的地址，否则阿里云拒发 |
+| `JIMEET_SMTP_PASSWORD` | 该地址的 **SMTP 专用密码**（不是登录密码） |
+
+`JIMEET_SMTP_HOST=smtpdm.aliyun.com`、`PORT=465`、`USE_SSL=1` 已经配好，不用动。
+
+> ⚠️ 不要填到仓库根目录的 `.env`。那个文件是前端代理目标（`DEV_API_TARGET`），**已被 git 跟踪**，写进去就会进仓库。
+> 只有 `backend/.env` 被 `.gitignore` 忽略，权限 0600，是本项目唯一允许存密钥的位置。
+
+**推荐做法：用脚本填，输入不回显、不进 shell 历史、不打印、不落日志。**
 
 ```bash
-ssh jiyu "tmux send-keys -t jimeet:api C-c; tmux send-keys -t jimeet:api 'set -a; . ./.env; set +a; .venv/bin/python manage.py runserver 127.0.0.1:8000' Enter"
+ssh jiyu
+bash ~/projects/jimeet/scripts/remote/set_smtp.sh
 ```
 
-服务器到 `smtpdm.aliyun.com:465` 已验证可连通。
+脚本会依次提示「发信账号 → 发件地址（回车复用）→ SMTP 专用密码（不回显）」，然后：
+
+1. 原子地改写 `backend/.env` 中这三行（其余内容不动），权限固定 600；
+2. 校验 `backend/.env` 确实被 `.gitignore` 忽略；
+3. 自动重启 `api` 窗口，跑 `manage.py check_registration_mail` 验连接与认证；
+4. 输出只显示打码后的账号和密码长度，**不显示明文**。
+
+成功的标志是最后出现 `验证码 SMTP 正常：最近 15 分钟，已完成 0 次，失败 0 次`（尚未发过信，所以是 0）。
+之后用你的同济邮箱在页面上走一次「注册 → 获取验证码」即可真实验证投递。
+
+**手工填写（不想用脚本时）**：
+
+```bash
+ssh jiyu
+nano ~/projects/jimeet/backend/.env      # 只改那三行，保存退出
+chmod 600 ~/projects/jimeet/backend/.env
+bash ~/projects/jimeet/scripts/remote/dev_down.sh && bash ~/projects/jimeet/scripts/remote/dev_up.sh
+```
+
+**绝对不要做的事**：
+
+- 不要把口令写进任何被 git 跟踪的文件，不要 `git add -f`，不要提交后 push；
+- 不要在命令行里 `export JIMEET_SMTP_PASSWORD=...`（会留在 shell 历史与进程列表里），也不要用 `psql`/`curl -u` 之类显式带密码；
+- 不要贴到群聊、issue、截图或发给任何人（包括 AI 助手）——配置只需要写进这台服务器的这个文件，别人不需要知道；
+- 不要复用到正式部署：正式环境的口令由部署负责人单独管理（见 `backend/deploy/README.md`）。
+
+**轮换/改错**：直接重跑 `set_smtp.sh` 覆盖即可，脚本是幂等的。
+**排错**：`check_registration_mail` 报「验证码发信配置不完整」说明 `USER`/`FROM` 为空或 HMAC 密钥不足 32 字符；报「验证码 SMTP 不可用」多为密码填成了登录密码、或账号未在 DirectMail 验证。服务器到 `smtpdm.aliyun.com:465` 的连通性已验证通过。
 
 ---
 
@@ -170,7 +213,7 @@ pg_dump -h 127.0.0.1 -p 55432 -U jimeet -Fc jimeet > ~/jimeet-$(date +%F).dump
 | 页面能开，接口 502/500 | 服务器上 Django 挂了。`ssh jiyu` 后跑 `dev_status.sh`，看 `tmux attach -t jimeet` 的 `api` 窗口 |
 | 本地 5173 端口被占用 | 关掉本地 `npm run dev`，或换本地端口 `./scripts/tunnel.ps1 -Port 5174` |
 | 热更新不生效 | 确认地址是 `127.0.0.1:5173` 或 `localhost:5173`；浏览器控制台看 `@vite/client` 是否连上 WebSocket |
-| 注册发码 503 | SMTP 未配置，见 3.3；不影响已有账号密码登录 |
+| 注册发码 503 | SMTP 未配置，按 3.4 填 `backend/.env`；不影响已有账号密码登录 |
 | 服务器重启后全挂 | tmux 不随重启恢复，执行 `dev_up.sh` |
 | `permission denied (publickey)` | 本地密钥不是 `~/.ssh/jiyu_ed25519`，或 `~/.ssh/config` 的 `Host jiyu` 被改过 |
 | 想彻底清空重来 | 停服务后 `rm -rf ~/pgdata && ./scripts/remote/dev_up.sh` 前需重新 `initdb`（见脚本头部）；改动代码则 `git reset --hard` |
