@@ -24,6 +24,7 @@ git bundle create .tmp/sync.bundle $Branch 2>&1 | Select-Object -Last 1 | Out-Ho
 scp -q .tmp/sync.bundle "${HostAlias}:/tmp/sync.bundle"
 
 ssh $HostAlias @'
+git -C "$HOME/projects/jimeet" config core.fileMode false
 git -C "$HOME/projects/jimeet" fetch -q /tmp/sync.bundle main
 git -C "$HOME/projects/jimeet" reset --hard -q FETCH_HEAD
 chmod +x "$HOME/projects/jimeet"/scripts/remote/*.sh
