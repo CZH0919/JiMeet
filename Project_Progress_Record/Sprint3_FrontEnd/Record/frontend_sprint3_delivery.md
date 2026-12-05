@@ -175,5 +175,5 @@
 
 ## 11. 补充：12.1 测试反馈修复（2026-12-05）
 
-按测试反馈修复公告/招聘关联方向、消息红点、注销后匿名申请展示、弹窗滚动锁、通知面板条数与 UI 文案，详见 [12.1 前端修复记录](../../Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md) 与[文案规范](../../../docs/ui-copy-guide.md)。
+按测试反馈修复公告/招聘关联方向、消息红点、注销后匿名申请展示、弹窗滚动锁、通知面板条数与 UI 文案；随后补充个人信息处理告知正文、`/privacy` 页面与账号菜单入口，并统一「姓名：」等资料标签格式。详见 [12.1 前端修复记录](../../Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md) 与[文案规范](../../../docs/ui-copy-guide.md)。
 
