@@ -110,7 +110,7 @@ cd backend && python manage.py check   # Django 系统检查
 ```
 .
 ├─ src/                        前端源码（React + TS + Vite）
-├─ public/                     静态资源（logo.png / favicon）
+├─ public/                     静态资源（logo.png / images/ 背景图）
 ├─ backend/                    Django 后端、部署配置与接口文档
 ├─ docs/                       开发说明文档（远程开发手册）
 ├─ scripts/                    远程开发脚本（隧道 / 同步 / 服务器启停）
