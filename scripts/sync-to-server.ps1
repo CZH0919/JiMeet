@@ -31,8 +31,9 @@ chmod +x "$HOME/projects/jimeet"/scripts/remote/*.sh
 git -C "$HOME/projects/jimeet" log --oneline -1
 '@
 
-Write-Host "同步完成。前端改动 Vite 会自动热更新。" -ForegroundColor Cyan
-Write-Host "后端 Python 改动若未生效，用下面的命令重启 api 窗口：" -ForegroundColor Cyan
+Write-Host "同步完成。前端改动 Vite 会自动热更新，后端 runserver 一般也会自己 reload。" -ForegroundColor Cyan
+Write-Host "若后端改动没生效，在服务器整套重启（约 5 秒）：" -ForegroundColor Cyan
 @"
-  ssh $HostAlias "tmux send-keys -t jimeet:api C-c; tmux send-keys -t jimeet:api 'set -a; . ./.env; set +a; .venv/bin/python manage.py runserver 127.0.0.1:8000' Enter"
+  ssh $HostAlias 'bash ~/projects/jimeet/scripts/remote/dev_down.sh; bash ~/projects/jimeet/scripts/remote/dev_up.sh'
 "@ | Write-Host
+Write-Host "有数据库迁移时，另外在服务器 backend 目录执行 .venv/bin/python manage.py migrate" -ForegroundColor DarkGray
