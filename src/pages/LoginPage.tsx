@@ -9,6 +9,7 @@ import { useAuth } from '@/features/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PrivacyNoticeButton } from '@/components/account/PrivacyNotice';
 import { Logo } from '@/components/layout/Logo';
 import {
   CODE_RESEND_SECONDS,
@@ -896,7 +897,7 @@ export function LoginPage() {
                       注册并登录
                     </Button>
                     <p className="text-center text-[11px] leading-relaxed text-muted">
-                      注册即表示同意《个人信息处理告知》，首次投递前需再次确认。
+                      注册即表示同意<PrivacyNoticeButton />，首次投递前需再次确认。
                     </p>
                   </>
                 )}
@@ -906,6 +907,12 @@ export function LoginPage() {
 
           <p className="mt-6 text-center text-[11px] leading-relaxed text-ink2">
             济遇 Jiyu · 同济大学校内竞赛与活动招聘平台
+            <Link
+              to="/privacy"
+              className="ml-2 text-ink2 underline-offset-2 hover:text-primary hover:underline"
+            >
+              个人信息处理告知
+            </Link>
             <Link to="/" className="ml-2 hidden text-ink2 underline-offset-2 hover:text-primary hover:underline xl:inline">
               返回首页
             </Link>

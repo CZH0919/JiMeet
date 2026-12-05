@@ -8,6 +8,7 @@ import { FileUploader } from './FileUploader';
 import { Button } from '@/components/ui/Button';
 import { Field, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { PrivacyNoticeButton } from '@/components/account/PrivacyNotice';
 import { toast } from '@/stores/toast';
 
 interface ApplyDialogProps {
@@ -123,7 +124,7 @@ export function ApplyDialog({ job, open, onClose, onSubmitted }: ApplyDialogProp
               className="mt-0.5"
             />
             <span>
-              我已阅读并同意《个人信息处理告知》，同意平台处理本次申请的简历信息。
+              我已阅读并同意<PrivacyNoticeButton />，同意平台处理本次申请的简历信息。
             </span>
           </label>
         )}

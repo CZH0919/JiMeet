@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { PrivacyNoticeButton } from '@/components/account/PrivacyNotice';
 import { EditApplicationDialog } from '@/components/application/EditApplicationDialog';
 import { ResumePreview } from '@/components/application/ResumePreview';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
@@ -165,7 +166,7 @@ export function ProfilePage() {
             </button>
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink2">
-            {user.realName && <span>姓名 {user.realName}</span>}
+            {user.realName && <span>姓名：{user.realName}</span>}
             <span className="truncate">{user.email}</span>
           </p>
         </div>
@@ -178,7 +179,7 @@ export function ProfilePage() {
       {!user.privacyConsented && (
         <div className="mt-4 flex flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm leading-relaxed text-ink2">
-            确认《个人信息处理告知》后方可投递简历。
+            确认<PrivacyNoticeButton />后方可投递简历。
           </p>
           <Button
             size="sm"

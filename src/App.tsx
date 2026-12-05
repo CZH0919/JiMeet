@@ -15,6 +15,7 @@ import { ProfilePage } from '@/pages/ProfilePage';
 import { AdminPage } from '@/pages/AdminPage';
 import { ChatPage } from '@/pages/ChatPage';
 import { PeerProfilePage } from '@/pages/PeerProfilePage';
+import { PrivacyPage } from '@/pages/PrivacyPage';
 import { ForbiddenPage, NotFoundPage } from '@/pages/ErrorPages';
 
 function AppLayout() {
@@ -63,6 +64,7 @@ export function App() {
 
         {/* 个人中心 / 治理后台 */}
         <Route path="/me" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/admin" element={<RequireAuth><RequireAdmin><AdminPage /></RequireAdmin></RequireAuth>} />
 
         {/* 站内通知已改为页头小喇叭，旧链接回首页 */}

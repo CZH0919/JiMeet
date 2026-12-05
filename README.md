@@ -8,7 +8,7 @@
 | 功能域 | 数据来源 | 说明 |
 | --- | --- | --- |
 | 注册 / 登录 / 会话 | 后端 `/auth/register/send-code`、`/auth/register/verify-code`、`/auth/register` 及登录、会话接口 | 三步注册（邮箱 → 验证码 → 设置密码）；已注册邮箱只在验码成功后提示；支持密码或验证码登录，使用 CSRF 和 Session Cookie |
-| 个人资料 | 后端 `GET/PATCH/DELETE /me`、`POST /me/privacy-consent` | 支持昵称修改与隐私确认；账号注销位于右上账号菜单（影响说明 + 二次确认）；注销后申请记录匿名保留，处理中→已撤回、已接受→已失效，名额与满员状态不变 |
+| 个人资料 | 后端 `GET/PATCH/DELETE /me`、`POST /me/privacy-consent` | 支持昵称修改与隐私确认；账号注销位于右上账号菜单（影响说明 + 二次确认）；注销后申请记录匿名保留，处理中→已撤回、已接受→已失效，名额与满员状态不变；账号菜单与各提示文案可查看完整的《个人信息处理告知》 |
 | 通知公告（首页） | 后端 `/announcements`、`/announcement-submissions`、`/recruitments?announcement_id=` | 首页即公告页，按发布时间倒序分页；普通用户先看投稿规则再投稿，管理员直接发布或领取审核；公告发布后不可编辑；公告详情列出关联招聘 |
 | 招聘 | 后端 `/recruitments`、`/me/recruitments`、`/tags` | 类型/标签/状态/关键词筛选，分页；支持发布者补充说明；发布时可选一条已发布公告建立关联，编辑时保留原关联 |
 | 申请与简历 | 后端 `/me/applications`、`/recruitments/{id}/applications`、`/applications/{id}` 等 | 上传 PDF/DOC/DOCX（≤10 MiB）、修改、撤回、确认/暂留/拒绝、下载；已注销申请人的条目显示为「已注销用户」 |
@@ -20,7 +20,7 @@
 
 ## 2. 页面与导航
 
-首页展示竞赛与活动公告，可切换到招聘、个人中心和消息。页头「消息」按聊天未读数显示红点（与通知小喇叭分别计数），通知面板展示申请结果、投稿审核、招聘变化和管理员删除消息，支持单条或全部已读，并可持续加载历史通知。管理员在首页与账号菜单均可进入带待审红点的公告审核工作台。
+首页展示竞赛与活动公告，可切换到招聘、个人中心和消息。页头「消息」按聊天未读数显示红点（与通知小喇叭分别计数），通知面板展示申请结果、投稿审核、招聘变化和管理员删除消息，支持单条或全部已读，并可持续加载历史通知。管理员在首页与账号菜单均可进入带待审红点的公告审核工作台。账号菜单「个人中心」下方提供《个人信息处理告知》入口，个人中心提醒、申请弹窗与注册页中的告知名称也可直接点击阅读。
 
 ## 3. 技术栈
 
@@ -135,6 +135,7 @@ src/
 │  ├─ JobApplicationsPage.tsx 发布者申请管理 / 联系申请人
 │  ├─ PeerProfilePage.tsx     对方主页（公开资料与聊天入口）
 │  ├─ ProfilePage.tsx         个人中心（我发布的 / 收到的 / 我提交的 / 我的投稿）
+│  ├─ PrivacyPage.tsx         个人信息处理告知独立页面
 │  ├─ AdminPage.tsx           内容管理（招聘 / 公告 / 公告审核）
 │  ├─ ChatPage.tsx            站内消息（后端会话、回翻与已读回执）
 │  ├─ LoginPage.tsx           登录（密码/验证码）与三步注册
@@ -144,9 +145,10 @@ src/
 │  ├─ ui/                     Button、Field、Modal、ConfirmDialog、StatusBadge、Pagination、Feedback、ToastHost
 │  ├─ job/                    JobCard、JobTypeTag、QuotaProgress
 │  ├─ announcement/           PublishAnnouncementButton（投稿规则弹窗）
-│  ├─ account/                CancelAccountDialog（注销确认）
+│  ├─ account/                CancelAccountDialog（注销确认）、PrivacyNotice（个人信息处理告知弹窗与入口）
 │  ├─ application/            ApplyDialog、EditApplicationDialog、FileUploader、ResumePreview
 │  └─ guards.tsx              路由守卫（RequireAuth / RequireAdmin）
+├─ content/                   静态长文本（privacyNotice.ts：个人信息处理告知唯一正文）
 ├─ features/                  useAuth、useJobs、useNotifications、useChatUnread、useSubmissionReview、useAsync
 ├─ domain/                    纯函数领域层
 │  ├─ models.ts               领域模型（对齐后端契约）
@@ -186,6 +188,7 @@ src/
 | 公告编辑 | 后端对公告 PATCH 返回 405，前端已移除编辑入口；已发布公告需删除后重新发布 |
 | 招聘关联公告 | 关联只能在发布招聘时选择，编辑时保留原关联、不可修改；公告删除后招聘仍可独立查看，关联入口消失 |
 | 已注销用户 | 申请记录在留存期内保留；发布者看到「已注销用户」，无法查看原身份、说明与简历，已占名额与满员状态不变 |
+| 个人信息处理告知 | 当前文本依据 SRS 3.1 的收集、可见范围、180 天申请留存、6 个月聊天留存、注销与审计规则整理，属于产品初稿；如学校发布正式模板，替换 `src/content/privacyNotice.ts` 即可，无需改页面 |
 | 通知历史 | 面板首屏最多 100 条，可继续加载；未读数以 `/notifications/unread-count` 为准，不受面板已加载条数限制 |
 | 邮件通知 | 业务通知使用站内渠道。`email_notify_enabled` 为兼容字段，不控制注册验证码 |
 | 学校 SSO | 两个 SSO 入口返回 501；正式注册通过同济邮箱验证码验证归属 |

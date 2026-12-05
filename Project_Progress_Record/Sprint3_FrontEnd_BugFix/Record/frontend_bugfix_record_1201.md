@@ -45,29 +45,41 @@
 - 公告删除后直接 `navigate` 导致弹窗随页面卸载；
 - `onClose` 为内联函数导致 effect 重跑。
 
+### 2.5 个人信息处理告知与个人资料标点
+
+- 新增 `src/content/privacyNotice.ts` 作为告知唯一正文，按 SRS 3.1 整理适用范围、收集信息、处理目的、可见范围、委托发信、保存期限、用户权利、注销处理、安全措施与更新方式。
+- 新增 `PrivacyNoticeDialog` / `PrivacyNoticeButton`：告知以弹窗呈现，使用 `createPortal` 挂到 `body`，可安全嵌在申请弹窗的勾选说明里；点击《个人信息处理告知》不会误触勾选框。
+- 新增 `/privacy` 独立页面；账号菜单「个人中心」下方新增「个人信息处理告知」入口。
+- 个人中心未确认提醒、申请弹窗勾选文案、登录/注册页底部说明中的《个人信息处理告知》均改为可点击阅读。
+- 个人中心资料栏改为「姓名：顾艺」的格式。
+
 ## 3. 文件变更
 
 新增：
 
 - `src/pages/AnnouncementJobsPage.tsx`：公告下的相关招聘列表。
 - `src/features/useChatUnread.ts`：聊天未读数轮询与页头刷新事件。
+- `src/content/privacyNotice.ts`：个人信息处理告知唯一正文。
+- `src/components/account/PrivacyNotice.tsx`：告知正文、弹窗与可点击入口。
+- `src/pages/PrivacyPage.tsx`：告知独立页面（`/privacy`）。
 - `docs/ui-copy-guide.md`：前端术语与文案规范。
 - 本记录与修复计划。
 
 主要修改：
 
 - 数据层：`domain/models.ts`、`domain/validation.ts`、`data/ports.ts`（注释）、`data/http/mappers.ts`、`data/http/repository.ts`、`data/http/client.ts`。
-- 页面：`AnnouncementFormPage`、`AnnouncementDetailPage`、`JobFormPage`、`JobDetailPage`、`JobApplicationsPage`、`ProfilePage`、`AdminPage`、`ChatPage`、`HomePage`、`PeerProfilePage`。
+- 页面：`AnnouncementFormPage`、`AnnouncementDetailPage`、`JobFormPage`、`JobDetailPage`、`JobApplicationsPage`、`ProfilePage`、`AdminPage`、`ChatPage`、`HomePage`、`PeerProfilePage`、`LoginPage`、`App.tsx`。
 - 组件：`AppHeader`、`NotificationBell`、`Modal`、`CancelAccountDialog`、`PublishAnnouncementButton`、`ApplyDialog`。
-- 路由：`App.tsx` 新增 `/announcements/:id/jobs`。
-- 文档：根 `README.md`、`Project_Progress_Record/README.md`、Sprint3 前端交付记录补充指向。
+- 路由：`App.tsx` 新增 `/announcements/:id/jobs`、`/privacy`。
+- 文档：根 `README.md`、`Project_Progress_Record/README.md`、Sprint3 前端交付记录补充指向、`docs/ui-copy-guide.md`。
 
 ## 4. 验证
 
 | 项 | 结果 |
 | --- | --- |
 | `npm run typecheck`（strict + noUnusedLocals） | 通过，0 error |
-| Vite 开发服务器全量模块转换 | `src/` 下 63 个 TS/TSX 模块全部返回 200，无 Transform failed |
+| Vite 开发服务器全量模块转换 | `src/` 下全部 TS/TSX 模块返回 200，无 Transform failed |
+| 个人信息处理告知 | `/privacy` 页面、账号菜单入口、个人中心提醒、申请弹窗与注册页的告知链接均使用同一份 `privacyNotice.ts`；弹窗通过 portal 挂在 body，嵌套在申请弹窗中不会误触勾选 |
 | `npm run build` | 本机 DSH 文件沙箱禁止 esbuild 启动子进程（`spawn EPERM`），未能执行；属环境限制，不是类型或代码错误。已用 typecheck + 全量模块转换覆盖编译检查 |
 | 后端接口联调（公告关联招聘） | 本地 Django 已启动，并应用 `recruitments.0006`、`announcements.0004`、`applications.0005` 三个迁移（迁移前已用 `pg_dump` 备份到 `.tmp/jimeet_before_1201.dump`）。实测：创建公告 → 创建招聘并提交 `announcement_id` → 详情返回同一编号 → `PATCH` 后关联保持 → `GET /recruitments?announcement_id=` 返回该招聘；测试数据已删除。**通过** |
 | 后端接口联调（其余 UI 流程） | 未做浏览器端真实点击回归；通知、聊天、注销匿名展示需前后端同时运行后人工复验 |
@@ -84,10 +96,12 @@
 5. 管理员在待审池打开审核详情并驳回，填写理由确认后页面仍可滚动；从公告详情或公告管理删除公告后同样可滚动；连续打开/关闭普通弹窗、申请详情弹窗无滚动锁残留。
 6. 准备 60 条以上通知：面板首屏自动加载最多 100 条，底部“加载更多”可继续；全部已读后页头角标清零。
 7. 普通账号投递一条申请并被接受，另一条保持处理中；注销后发布者申请列表显示“已注销用户”，两条分别变为“已失效/已撤回”，并收到两条通知；已接受人数与满员状态不变。
+8. 打开账号菜单「个人信息处理告知」进入 `/privacy`；在个人中心提醒、申请弹窗、注册页点击《个人信息处理告知》均能阅读全文，关闭后回到原操作；个人中心资料显示「姓名：…」。
 
 ## 6. 已知边界
 
 - 招聘关联公告只在发布时选择；编辑不可修改，公告删除后关联入口自动消失，招聘仍可独立查看。
 - 通知面板按页加载，首次最多 100 条；后端单页上限 50，超出部分按需加载。
 - 已注销用户的 `role` 仍由后端返回 null，前端统一隐藏身份标签，不用 `role` 做权限判断。
+- 个人信息处理告知为按 SRS 3.1 整理的产品初稿，需项目负责人/学校确认正式口径；如需调整，只改 `src/content/privacyNotice.ts`。
 - 生产构建需在不受沙箱限制的环境执行一次 `npm run build`，用于确认最终产物。

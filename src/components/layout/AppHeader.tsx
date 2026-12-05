@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Plus, ShieldAlert, ShieldCheck, UserRound, UserX } from 'lucide-react';
+import { BookOpen, ChevronDown, LogOut, Plus, ShieldAlert, ShieldCheck, UserRound, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
@@ -131,6 +131,14 @@ export function AppHeader() {
                       className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-page"
                     >
                       <UserRound size={16} /> 个人中心
+                    </Link>
+
+                    <Link
+                      to="/privacy"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-page"
+                    >
+                      <BookOpen size={16} /> 个人信息处理告知
                     </Link>
 
                     {/* 管理员入口与基础身份入口视觉分离（SRS 2.3） */}
