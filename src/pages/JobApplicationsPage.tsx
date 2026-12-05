@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, FileText, MessageSquare, Minus, RotateCcw, X } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import type { Application, ApplicationStatus } from '@/domain/models';
 import { repo } from '@/data';
@@ -28,7 +28,18 @@ type Action = 'accept' | 'hold' | 'unhold' | 'reject';
 
 export function JobApplicationsPage() {
   const { id } = useParams<{ id: string }>();
-  const [status, setStatus] = useState<ApplicationStatus | 'all'>('processing');
+  const [params] = useSearchParams();
+  const initialStatus = params.get('status') as ApplicationStatus | null;
+  const [status, setStatus] = useState<ApplicationStatus | 'all'>(
+    initialStatus && STATUS_TABS.some((t) => t.key === initialStatus) ? initialStatus : 'processing',
+  );
+
+  // 从通知跳转到同一路由的不同状态标签时，同步切换
+  useEffect(() => {
+    if (initialStatus && STATUS_TABS.some((t) => t.key === initialStatus)) {
+      setStatus(initialStatus);
+    }
+  }, [initialStatus]);
   const job = useAsync(() => repo.jobs.detail(id!), [id]);
   const apps = useAsync(
     () =>
@@ -81,13 +92,13 @@ export function JobApplicationsPage() {
     try {
       const updated = await repo.applications.mark(detail.id, action);
       if (action === 'accept') {
-        toast.success('已确认该申请，申请人将收到站内通知');
+        toast.success('已确认该申请，申请人将收到通知');
         setDetail(null);
       } else if (action === 'reject') {
-        toast.success('已拒绝该申请，申请人将收到站内通知');
+        toast.success('已拒绝该申请，申请人将收到通知');
         setDetail(null);
       } else if (action === 'hold') {
-        toast.success('已暂留（状态仍为处理中，申请人不可见）');
+        toast.success('已暂留，状态仍为处理中');
         setDetail({ ...detail, publisherMark: 'hold', ...preserveDetail(updated) });
       } else {
         toast.success('已取消暂留');
@@ -111,7 +122,7 @@ export function JobApplicationsPage() {
       </Link>
 
       <div className="flex flex-col gap-3">
-        <h1 className="text-xl font-bold text-ink">招聘申请管理</h1>
+        <h1 className="text-xl font-bold text-ink">申请管理</h1>
         <p className="text-sm text-ink2">
           「{jobData.title}」· 已接受 {jobData.acceptedCount} / {jobData.maxHeadcount}
         </p>
@@ -119,7 +130,7 @@ export function JobApplicationsPage() {
 
       <div className="mt-4">
         <InfoBanner>
-          确认与拒绝不可撤销并通知申请人；暂留仅发布者可见。
+          确认与拒绝不可撤销，并通知申请人；暂留仅发布者可见。
           {full && ' 当前已满员，无法再确认新的申请。'}
         </InfoBanner>
       </div>
@@ -154,7 +165,13 @@ export function JobApplicationsPage() {
       <Modal
         open={!!detail || detailLoading}
         title="申请详情"
-        description={detail ? `${detail.applicant.name} · ${ROLE_LABEL[detail.applicant.role]}` : undefined}
+        description={
+          detail
+            ? detail.applicant.cancelled
+              ? detail.applicant.name
+              : `${detail.applicant.name} · ${ROLE_LABEL[detail.applicant.role]}`
+            : undefined
+        }
         onClose={() => setDetail(null)}
         width="max-w-3xl"
         bodyClassName="max-h-[76vh] overflow-y-auto px-6 py-5"
@@ -219,7 +236,11 @@ export function JobApplicationsPage() {
 
             {detail.resume === null ? (
               <p className="rounded-md bg-muted-soft px-4 py-3 text-sm text-muted">
-                该申请已撤回、已失效或招聘已删除，简历文件与补充说明不再展示。
+                {detail.applicant.cancelled
+                  ? '申请人已注销，原简历与补充说明已清除。'
+                  : detail.status === 'rejected'
+                    ? '该申请已拒绝，简历与补充说明不再展示。'
+                    : '该申请已撤回、已失效或招聘已删除，简历与补充说明不再展示。'}
               </p>
             ) : (
               <>
@@ -277,9 +298,11 @@ function ApplicationRow({ app, onOpen }: { app: Application; onOpen: () => void 
           ) : (
             <span className="text-sm font-semibold text-ink">{app.applicant.name}</span>
           )}
-          <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
-            {ROLE_LABEL[app.applicant.role]}
-          </span>
+          {!app.applicant.cancelled && (
+            <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
+              {ROLE_LABEL[app.applicant.role]}
+            </span>
+          )}
           <ApplicationStatusBadge status={app.status} />
           {processing && held && (
             <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">暂留</span>
