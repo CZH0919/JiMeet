@@ -9,6 +9,7 @@ import { useAuth } from '@/features/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PrivacyNoticeButton } from '@/components/account/PrivacyNotice';
 import { Logo } from '@/components/layout/Logo';
 import {
   CODE_RESEND_SECONDS,
@@ -34,12 +35,6 @@ import { toast } from '@/stores/toast';
 type Mode = 'login' | 'register';
 type LoginMethod = 'password' | 'code';
 type RegisterStep = 'email' | 'code' | 'profile';
-
-const FEATURES = [
-  '同济邮箱验证码注册，设置自己的登录密码',
-  '竞赛组队与校内活动招聘一屏发现',
-  '上传 PDF / DOC 简历，一键投递并可随时撤回',
-];
 
 const STEP_LABEL: Record<RegisterStep, string> = {
   email: '邮箱验证',
@@ -481,8 +476,9 @@ export function LoginPage() {
       : 'border-primary/20 bg-primary-soft text-ink';
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="page-shell flex h-[72px] items-center justify-between">
+    <div className="login-bg flex min-h-screen flex-col">
+      {/* 大屏的品牌字样与校园插画已画在背景图里；小屏背景被裁切，保留站内 logo 与返回入口 */}
+      <header className="page-shell flex h-[72px] items-center justify-between xl:hidden">
         <Logo />
         <Link
           to="/"
@@ -492,33 +488,21 @@ export function LoginPage() {
         </Link>
       </header>
 
-      <div className="page-shell grid flex-1 items-center gap-10 py-8 lg:grid-cols-2 lg:py-12">
-        {/* 品牌区 */}
-        <section className="hidden flex-col gap-6 lg:flex">
+      {/* 表单区：背景图左侧已有品牌字，表单靠右列居中；小屏看不到背景图，补一段精简介绍 */}
+      <div className="page-shell grid flex-1 items-center py-8 xl:grid-cols-2 xl:py-12">
+        <section className="mb-7 flex flex-col items-center gap-2.5 text-center xl:hidden">
           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary-soft px-3 py-1 text-xs font-medium text-primary">
             校内竞赛 &amp; 活动招聘平台
           </span>
-          <h1 className="text-[40px] font-bold leading-[1.2] tracking-tight text-ink">
-            在同济，遇见
-            <br />
-            一起做事的伙伴
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink">
+            在同济，遇见一起做事的伙伴
           </h1>
-          <p className="max-w-md text-[15px] leading-8 text-ink2">
-            济遇把分散在学院网站、团委通知与群聊里的竞赛与活动信息集中到一处，
-            让组队、发布招聘与投递简历都变得简单。
+          <p className="max-w-sm text-[13px] leading-6 text-ink2">
+            把分散的竞赛与活动信息集中到一处，组队、发布招聘与投递简历都更简单。
           </p>
-          <ul className="flex flex-col gap-3">
-            {FEATURES.map((f) => (
-              <li key={f} className="flex items-center gap-2.5 text-sm text-ink2">
-                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                {f}
-              </li>
-            ))}
-          </ul>
         </section>
 
-        {/* 表单区 */}
-        <section className="mx-auto w-full max-w-[440px]">
+        <section className="mx-auto w-full max-w-[440px] xl:col-start-2">
           <div className="panel px-6 py-7 sm:px-8 sm:py-8">
             <div className="flex rounded-md bg-muted-soft p-1">
               {(['login', 'register'] as Mode[]).map((m) => (
@@ -913,7 +897,7 @@ export function LoginPage() {
                       注册并登录
                     </Button>
                     <p className="text-center text-[11px] leading-relaxed text-muted">
-                      注册即表示同意《个人信息处理告知》，首次投递前需再次确认。
+                      注册即表示同意<PrivacyNoticeButton />，首次投递前需再次确认。
                     </p>
                   </>
                 )}
@@ -921,8 +905,17 @@ export function LoginPage() {
             )}
           </div>
 
-          <p className="mt-6 text-center text-[11px] text-muted">
+          <p className="mt-6 text-center text-[11px] leading-relaxed text-ink2">
             济遇 Jiyu · 同济大学校内竞赛与活动招聘平台
+            <Link
+              to="/privacy"
+              className="ml-2 text-ink2 underline-offset-2 hover:text-primary hover:underline"
+            >
+              个人信息处理告知
+            </Link>
+            <Link to="/" className="ml-2 hidden text-ink2 underline-offset-2 hover:text-primary hover:underline xl:inline">
+              返回首页
+            </Link>
           </p>
         </section>
       </div>

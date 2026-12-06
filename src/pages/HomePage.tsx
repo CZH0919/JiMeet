@@ -36,8 +36,7 @@ export function HomePage() {
             <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[30px]">
               通知公告
             </h1>
-            <p className="mt-2 text-sm text-ink2">校内竞赛与活动公告</p>
-          </div>
+            <p className="mt-2 text-sm text-ink2">校内竞赛与活动公告</p>          </div>
           <div className="flex flex-wrap items-center gap-2">
             {user && (
               <Link
@@ -108,12 +107,6 @@ export function HomePage() {
                         <span>
                           {TIME_KIND_LABEL[a.timeKind]} {formatDateTime(a.eventAt)}
                         </span>
-                        {a.recruitmentId && (
-                          <>
-                            <span className="text-muted">·</span>
-                            <span>关联招聘</span>
-                          </>
-                        )}
                         {a.linkUrl && (
                           <>
                             <span className="text-muted">·</span>

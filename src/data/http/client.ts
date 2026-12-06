@@ -44,7 +44,7 @@ const CODE_MESSAGES: Record<string, string> = {
   SUBMISSION_ALREADY_PROCESSED: '该投稿已通过或已驳回，不能重复处理',
   PRIVACY_NOT_CONSENTED: '请先确认个人信息处理告知',
   SELF_APPLICATION_FORBIDDEN: '不能申请本人发布的招聘',
-  RECRUITMENT_NOT_OPEN: '当前不允许新投递',
+  RECRUITMENT_NOT_OPEN: '当前不允许新的申请',
   RECRUITMENT_NOT_EDITABLE: '当前不允许编辑、关闭或删除',
   RECRUITMENT_FULL: '已满员，不能再接受申请',
   PROCESSING_WINDOW_CLOSED: '处理窗口已关闭',

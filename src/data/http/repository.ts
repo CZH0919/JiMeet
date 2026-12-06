@@ -44,12 +44,13 @@ function toRecruitmentQuery(q: JobQuery): Record<string, string | number | undef
     type: q.type && q.type !== 'all' ? q.type : undefined,
     tag: q.tagId ?? undefined,
     status: q.status ?? undefined,
+    announcement_id: q.announcementId ?? undefined,
     page: q.page,
     page_size: q.pageSize,
   };
 }
 
-function toRecruitmentBody(input: CreateJobInput): Record<string, unknown> {
+function toRecruitmentBody(input: CreateJobInput, withAnnouncement: boolean): Record<string, unknown> {
   const note = input.note.trim();
   return {
     title: input.title.trim(),
@@ -60,6 +61,8 @@ function toRecruitmentBody(input: CreateJobInput): Record<string, unknown> {
     min_headcount: input.minHeadcount,
     max_headcount: input.maxHeadcount,
     deadline: input.deadline,
+    // 后端只在发布时接受 announcement_id；PATCH 携带会被判为未知字段
+    ...(withAnnouncement ? { announcement_id: input.announcementId } : {}),
   };
 }
 
@@ -70,7 +73,6 @@ function toAnnouncementBody(input: AnnouncementInput): Record<string, unknown> {
     time_kind: input.timeKind,
     event_at: input.eventAt,
     link_url: input.linkUrl.trim() ? input.linkUrl.trim() : null,
-    recruitment_id: input.recruitmentId,
   };
 }
 
@@ -182,13 +184,16 @@ export function createHttpRepository(): HttpRepositories {
         return mapRecruitmentDetail(data);
       },
       async create(input: CreateJobInput): Promise<Job> {
-        const data = await http.post<Record<string, unknown>>('/recruitments', toRecruitmentBody(input));
+        const data = await http.post<Record<string, unknown>>(
+          '/recruitments',
+          toRecruitmentBody(input, true),
+        );
         return mapRecruitmentDetail(data);
       },
       async update(id: string, input: CreateJobInput): Promise<Job> {
         const data = await http.patch<Record<string, unknown>>(
           `/recruitments/${id}`,
-          toRecruitmentBody(input),
+          toRecruitmentBody(input, false),
         );
         return mapRecruitmentDetail(data);
       },

@@ -2,6 +2,8 @@
 
 本文提供 macOS 与 Ubuntu 的基础环境配置参考。当前项目依赖以 `backend/requirements/base.txt` 为准，运行配置及命令入口以 [接口文档的运行约定](../backend/design_file/api.md#11-运行约定) 为准。
 
+> 团队当前默认的联调方式是“服务与数据库都在 Linux 服务器、本地浏览器经 SSH 隧道访问”，不需要在本机安装 Python/PostgreSQL，见[远程开发手册](../docs/remote-dev.md)。本文保留给需要在本地或新服务器从零搭建的场景。
+
 ---
 
 ## 0 先决条件与版本约束
