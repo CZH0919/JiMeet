@@ -42,7 +42,7 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
 
       <Route element={<AppLayout />}>
-        {/* 首页 = 通知公告 */}
+        {/* 首页 = 公告 */}
         <Route path="/" element={<HomePage />} />
         <Route path="/announcements/:id" element={<RequireAuth><AnnouncementDetailPage /></RequireAuth>} />
         <Route path="/announcements/:id/jobs" element={<RequireAuth><AnnouncementJobsPage /></RequireAuth>} />

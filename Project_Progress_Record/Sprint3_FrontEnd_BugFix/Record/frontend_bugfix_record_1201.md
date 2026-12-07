@@ -78,7 +78,7 @@
 | 项 | 结果 |
 | --- | --- |
 | `npm run typecheck`（strict + noUnusedLocals） | 通过，0 error |
-| Vite 开发服务器全量模块转换 | `src/` 下全部 TS/TSX 模块返回 200，无 Transform failed |
+| Vite 开发服务器全量模块转换 | `src/` 下 66 个 TS/TSX 模块全部返回 200，无 Transform failed |
 | 个人信息处理告知 | `/privacy` 页面、账号菜单入口、个人中心提醒、申请弹窗与注册页的告知链接均使用同一份 `privacyNotice.ts`；弹窗通过 portal 挂在 body，嵌套在申请弹窗中不会误触勾选 |
 | `npm run build` | 本机 DSH 文件沙箱禁止 esbuild 启动子进程（`spawn EPERM`），未能执行；属环境限制，不是类型或代码错误。已用 typecheck + 全量模块转换覆盖编译检查 |
 | 后端接口联调（公告关联招聘） | 本地 Django 已启动，并应用 `recruitments.0006`、`announcements.0004`、`applications.0005` 三个迁移（迁移前已用 `pg_dump` 备份到 `.tmp/jimeet_before_1201.dump`）。实测：创建公告 → 创建招聘并提交 `announcement_id` → 详情返回同一编号 → `PATCH` 后关联保持 → `GET /recruitments?announcement_id=` 返回该招聘；测试数据已删除。**通过** |
@@ -105,3 +105,40 @@
 - 已注销用户的 `role` 仍由后端返回 null，前端统一隐藏身份标签，不用 `role` 做权限判断。
 - 个人信息处理告知为按 SRS 3.1 整理的产品初稿，需项目负责人/学校确认正式口径；如需调整，只改 `src/content/privacyNotice.ts`。
 - 生产构建需在不受沙箱限制的环境执行一次 `npm run build`，用于确认最终产物。
+
+## 7. Push 前整理（2026-12-05）
+
+### 7.1 目录与文档
+
+| 项 | 状态 |
+| --- | --- |
+| 前端源码 | `src/content/privacyNotice.ts`（告知唯一正文）、`src/components/account/PrivacyNotice.tsx`（弹窗与入口）、`src/pages/PrivacyPage.tsx`（`/privacy` 页面）已归入既有 `content / components / pages` 分层 |
+| 路由 | `App.tsx` 新增 `/announcements/:id/jobs`、`/privacy`；`/privacy` 公开可读，登录页底部也可进入 |
+| 记录 | 本记录、[修复计划](../Plan/frontend_bugfix_plan_1201.md)、[文案规范](../../../docs/ui-copy-guide.md) 同步更新 |
+| 说明 | 根 `README.md`、`Project_Progress_Record/README.md`、Sprint3 前端交付记录已更新目录、能力与已知边界 |
+| 后端 | `git status backend` 为空，未修改 `backend/` 任何源码 |
+
+### 7.2 临时文件清理
+
+- 已删除本轮产生的临时文件：浏览器截图 profile、DOCX 提取图、调试脚本、`typecheck/build/integration` 输出、失败的部分 `dumpdata` 文件。
+- 保留 `.tmp/jimeet_before_1201.dump`（迁移前 PostgreSQL 备份，118 KB），仅在需要回滚本地开发库时使用；`.tmp/` 已被 `.gitignore` 忽略，不会进入仓库。
+- `.tmp/` 中此前已有的 `shots/`、`shots2/`、`acl-report/`、`jiyu.bundle`、`sync.bundle`、`dev-out.txt` 未删除，避免误删其他调试资料。
+- `.gitignore` 增加 `~$*`，避免 Word 打开 `docs/12.1 bug与修改建议(1).docx` 时生成的锁文件被误提交。
+
+### 7.3 Push 前检查清单
+
+```powershell
+npm run typecheck                 # 已通过：0 error
+npm run build                     # 需在不受本机沙箱限制的终端执行（本机 esbuild spawn EPERM）
+cd backend; python manage.py check  # 已通过：0 issues
+git status --short                # 只应看到本次文档整理；backend/ 不应有改动
+git status --ignored --short      # 确认 .tmp/、dist/、node_modules/ 被忽略
+```
+
+- 本地开发库已应用 `recruitments.0006`、`announcements.0004`、`applications.0005` 三个迁移，迁移前备份为 `.tmp/jimeet_before_1201.dump`。
+- 后端服务（127.0.0.1:8000）与 Vite（127.0.0.1:5173）当前在运行；push 不需要停止，但提交前建议确认 `git status` 只包含预期文件。
+- 建议提交信息：`docs: 整理 12.1 前端修复与个人信息处理告知记录`。
+
+## 8. 后续
+
+2026-12-07 的首页标题、手机端消息红点与头像需求确认见 [12.7 UI 微调记录](frontend_ui_tweak_1207.md)。

@@ -13,7 +13,7 @@
 | Sprint 3 后端修复 | [`Sprint3_BackEnd_BugFix/`](Sprint3_BackEnd_BugFix/) | 缺陷修复计划与修复记录 |
 | Sprint 3 发信变更 | [`Sprint3_BackEnd_MailVerify/`](Sprint3_BackEnd_MailVerify/) | 验证码发信切换到阿里云 DirectMail 的变更记录 |
 | Sprint 3 前端 | [`Sprint3_FrontEnd/`](Sprint3_FrontEnd/) | Sprint 3 前端适配与交付记录 |
-| Sprint 3 前端修复 | [`Sprint3_FrontEnd_BugFix/`](Sprint3_FrontEnd_BugFix/) | 12.1 测试反馈的前端修复计划与交付记录 |
+| Sprint 3 前端修复 | [`Sprint3_FrontEnd_BugFix/`](Sprint3_FrontEnd_BugFix/) | 12.1 测试反馈的前端修复、个人信息处理告知补充、12.7 UI 微调与整理记录 |
 | 开发环境 | [`DevEnv/`](DevEnv/) | 远程开发环境（服务器运行 + SSH 隧道）搭建与验证记录 |
 
 相关说明文档：
@@ -21,5 +21,6 @@
 - 项目总览与启动方式：[`README.md`](../README.md)
 - 远程开发手册：[`docs/remote-dev.md`](../docs/remote-dev.md)
 - 前端文案规范：[`docs/ui-copy-guide.md`](../docs/ui-copy-guide.md)
+- 个人信息处理告知正文：[`src/content/privacyNotice.ts`](../src/content/privacyNotice.ts)
 - 后端部署与运维：[`backend/deploy/README.md`](../backend/deploy/README.md)
 - Django + PostgreSQL 环境配置手册：[`file/django-env-setup.md`](../file/django-env-setup.md)
