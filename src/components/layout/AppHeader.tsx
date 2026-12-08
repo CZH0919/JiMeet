@@ -1,9 +1,10 @@
-import { ChevronDown, LogOut, Plus, ShieldAlert, ShieldCheck, UserRound, UserX } from 'lucide-react';
+import { BookOpen, ChevronDown, LogOut, Plus, ShieldAlert, ShieldCheck, UserRound, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ROLE_LABEL } from '@/domain/labels';
 import { useAuth } from '@/features/useAuth';
+import { useChatUnread } from '@/features/useChatUnread';
 import { useUnreadCount } from '@/features/useNotifications';
 import { usePendingSubmissionCount } from '@/features/useSubmissionReview';
 import { CancelAccountDialog } from '@/components/account/CancelAccountDialog';
@@ -21,6 +22,7 @@ const NAV = [
 export function AppHeader() {
   const { user, logout } = useAuth();
   const { count: unread, refresh: refreshUnread } = useUnreadCount();
+  const { count: chatUnread } = useChatUnread();
   const pending = usePendingSubmissionCount();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -53,6 +55,14 @@ export function AppHeader() {
               {({ isActive }) => (
                 <>
                   {item.label}
+                  {item.to === '/messages' && chatUnread > 0 && (
+                    <span
+                      aria-label={`${chatUnread} 条未读消息`}
+                      className="ml-1 inline-flex h-2 w-2 shrink-0 items-center justify-center rounded-full bg-danger align-text-top text-[10px] font-semibold leading-none text-white sm:h-4 sm:min-w-4 sm:px-1 sm:ring-2 sm:ring-white"
+                    >
+                      <span className="hidden sm:inline">{chatUnread > 99 ? '99+' : chatUnread}</span>
+                    </span>
+                  )}
                   {isActive && (
                     <span className="absolute inset-x-0 bottom-0 mx-auto h-[3px] w-5 rounded-full bg-primary" />
                   )}
@@ -123,6 +133,14 @@ export function AppHeader() {
                       <UserRound size={16} /> 个人中心
                     </Link>
 
+                    <Link
+                      to="/privacy"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-page"
+                    >
+                      <BookOpen size={16} /> 个人信息处理告知
+                    </Link>
+
                     {/* 管理员入口与基础身份入口视觉分离（SRS 2.3） */}
                     {user.isAdmin && (
                       <div className="mt-1 border-t border-line pt-1">
@@ -143,7 +161,7 @@ export function AppHeader() {
                           onClick={() => setMenuOpen(false)}
                           className="flex items-center gap-2 px-4 py-2.5 text-sm text-danger hover:bg-danger-soft"
                         >
-                          <ShieldAlert size={16} /> 内容治理后台
+                          <ShieldAlert size={16} /> 内容管理
                         </Link>
                       </div>
                     )}

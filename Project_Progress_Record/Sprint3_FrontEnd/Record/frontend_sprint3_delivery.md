@@ -168,3 +168,12 @@
 - 交付说明：本记录；根目录 [README.md](../../../README.md) 同步更新。
 - 接口契约：`backend/design_file/api.md`（未修改，作为唯一正文）。
 - 运行手册：`backend/deploy/README.md`（未修改）。
+
+## 10. 补充：页面背景美化（2026-12-05）
+
+新背景图整理到 `public/images/`；站内页面统一使用一张校园浅色背景（固定不随页面切换），登录页使用 `login-bg.jpg` 绘制稿、竖屏改用无文字的纹理图，其余几张留作备选。
+
+## 11. 补充：12.1 测试反馈修复（2026-12-05）
+
+按测试反馈修复公告/招聘关联方向、消息红点、注销后匿名申请展示、弹窗滚动锁、通知面板条数与 UI 文案；随后补充个人信息处理告知正文、`/privacy` 页面与账号菜单入口，并统一「姓名：」等资料标签格式。12.7 进一步把首页标题改为「公告」、修复手机端消息红点裁剪，头像功能因后端无字段而暂缓。详见 [12.1 前端修复记录](../../Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md)、[12.7 UI 微调记录](../../Sprint3_FrontEnd_BugFix/Record/frontend_ui_tweak_1207.md) 与[文案规范](../../../docs/ui-copy-guide.md)。
+

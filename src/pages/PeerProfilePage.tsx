@@ -86,7 +86,7 @@ export function PeerProfilePage() {
             </Link>
           ) : peer.canChat ? (
             <Button size="lg" className="w-full" loading={opening} onClick={openChat}>
-              <MessageSquare size={16} /> 聊一聊
+              <MessageSquare size={16} /> 发消息
             </Button>
           ) : (
             <Button size="lg" className="w-full" disabled>

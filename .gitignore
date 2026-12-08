@@ -23,6 +23,7 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+~$*
 
 # 类型检查缓存
 *.tsbuildinfo
