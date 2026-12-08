@@ -12,6 +12,7 @@ from apps.accounts.models import User
 from apps.accounts.passwords import validate_new_password
 from apps.accounts.sso import SSOIdentity
 from apps.core import clock
+from apps.files.storage import discard_avatar, staged_avatar
 from apps.core.choices import Role
 from apps.core.errors import BizError, ErrorCode, Forbidden, ValidationFailed
 
@@ -294,4 +295,59 @@ def give_privacy_consent(user: User) -> User:
         privacy_consented_at=now, updated_at=now,
     )
     user.refresh_from_db()
+    return user
+
+
+def replace_avatar(user: User, upload) -> User:
+    """上传或整体替换本人头像；提交成功后清理旧文件。
+
+    新文件先落盘，业务事务失败清理新文件并保留原头像；替换成功提交后
+    尝试清理旧文件，清理失败仅记日志（不影响本次替换结果）。
+
+    Args:
+        user: 当前用户（按会话身份，只能替换本人头像）。
+        upload: 校验通过的上传对象，由文件层验证格式、大小与特征。
+
+    Returns:
+        User: 更新头像字段后的用户对象。
+
+    Raises:
+        ValidationFailed: 头像校验失败（INVALID_AVATAR_FILE）。
+        OSError: 文件写入失败。
+    """
+    with staged_avatar(upload) as stored:
+        previous = user.avatar_file
+        with transaction.atomic():
+            user.avatar_file = stored.path
+            user.avatar_type = stored.type
+            user.avatar_size = stored.size
+            user.avatar_updated_at = clock.now()
+            user.save(update_fields=[
+                "avatar_file", "avatar_type", "avatar_size", "avatar_updated_at", "updated_at",
+            ])
+        if previous and previous != stored.path:
+            discard_avatar(previous)
+    return user
+
+
+def clear_avatar(user: User) -> User:
+    """清除本人头像并删除存储文件；未上传时幂等返回。
+
+    Args:
+        user: 当前用户（按会话身份，只能清除本人头像）。
+
+    Returns:
+        User: 头像字段已清空的用户对象。
+    """
+    previous = user.avatar_file
+    with transaction.atomic():
+        user.avatar_file = None
+        user.avatar_type = None
+        user.avatar_size = None
+        user.avatar_updated_at = None
+        user.save(update_fields=[
+            "avatar_file", "avatar_type", "avatar_size", "avatar_updated_at", "updated_at",
+        ])
+    if previous:
+        discard_avatar(previous)
     return user
