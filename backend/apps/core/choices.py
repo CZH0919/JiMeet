@@ -64,3 +64,10 @@ class AnnouncementTimeKind(models.TextChoices):
     """公告时间类型枚举：报名截止时间或活动时间。"""
     DEADLINE = "deadline", "报名截止时间"
     EVENT = "event", "活动时间"
+
+
+class AvatarType(models.TextChoices):
+    """头像图片格式枚举；按文件特征识别，客户端 Content-Type 不作信任依据。"""
+    JPEG = "jpeg", "JPEG"
+    PNG = "png", "PNG"
+    WEBP = "webp", "WebP"

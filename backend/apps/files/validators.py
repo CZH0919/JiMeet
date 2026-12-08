@@ -105,3 +105,76 @@ def validate_resume(upload) -> None:
             raise invalid_resume("signature")
     finally:
         upload.seek(position)
+
+
+MAX_AVATAR_SIZE = 2097152
+AVATAR_EXTENSIONS = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}
+_AVATAR_SIGNATURES = {
+    "jpeg": lambda content: content.startswith(bytes.fromhex("FF D8 FF")),
+    "png": lambda content: content.startswith(bytes.fromhex("89 50 4E 47 0D 0A 1A 0A")),
+    "webp": lambda content: len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP",
+}
+
+
+def invalid_avatar(reason: str) -> ValidationFailed:
+    """构造带稳定原因码的头像校验异常。
+
+    Args:
+        reason: 原因标识，当前使用 type、size、signature。
+
+    Returns:
+        ValidationFailed: INVALID_AVATAR_FILE、HTTP 400；原因位于 details.reason，由调用方抛出。
+    """
+    return ValidationFailed("头像图片格式或大小不符合要求", code=ErrorCode.INVALID_AVATAR_FILE,
+                            details={"reason": reason})
+
+
+def avatar_type_from_name(name: str) -> str:
+    """从文件名末段提取并校验受支持的头像扩展名。
+
+    Args:
+        name: 原始上传文件名。
+
+    Returns:
+        str: 小写的 jpeg、png 或 webp（jpg 归一为 jpeg）；该函数不检查文件内容。
+
+    Raises:
+        ValidationFailed: 扩展名缺失或不受支持，reason 为 type。
+    """
+    name = str(name).replace("\\", "/").rsplit("/", 1)[-1]
+    extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if extension not in AVATAR_EXTENSIONS:
+        raise invalid_avatar("type")
+    return AVATAR_EXTENSIONS[extension]
+
+
+def validate_avatar(upload) -> str:
+    """校验头像扩展名、大小及文件特征，并恢复读取位置。
+
+    信任以文件特征为准：特征须与扩展名映射的声明类型一致；
+    最多读取上限加一个字节，避免将任意大的上传读入内存。
+
+    Args:
+        upload: 带 name、size 且支持 read、seek、tell 的上传对象。
+
+    Returns:
+        str: 按文件特征确认的格式（jpeg/png/webp）。
+
+    Raises:
+        ValidationFailed: 类型、大小或文件特征不合格。
+        OSError: 文件读取或定位失败。
+    """
+    declared = avatar_type_from_name(upload.name)
+    if upload.size is None or not 0 < upload.size <= MAX_AVATAR_SIZE:
+        raise invalid_avatar("size")
+    position = upload.tell()
+    try:
+        upload.seek(0)
+        content = upload.read(MAX_AVATAR_SIZE + 1)
+        if not content or len(content) > MAX_AVATAR_SIZE:
+            raise invalid_avatar("size")
+        if not _AVATAR_SIGNATURES[declared](content):
+            raise invalid_avatar("signature")
+    finally:
+        upload.seek(position)
+    return declared

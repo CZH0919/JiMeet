@@ -15,7 +15,9 @@ urlpatterns = [
     path("auth/sso/login", views.SSOReservedView.as_view(), name="auth-sso-login"),
     path("auth/sso/callback", views.SSOReservedView.as_view(), name="auth-sso-callback"),
     path("me", views.MeView.as_view(), name="me"),
+    path("me/avatar", views.AvatarView.as_view(), name="me-avatar"),
     path("me/privacy-consent", views.PrivacyConsentView.as_view(), name="privacy-consent"),
+    path("avatars/<str:uid>", views.AvatarDownloadView.as_view(), name="avatar-download"),
 ]
 
 if settings.DEBUG and settings.ALLOW_DEV_LOGIN:

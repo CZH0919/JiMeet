@@ -202,7 +202,7 @@ class RegisterLoginAPITest(TxTestCase):
         data = response.data["data"]
         self.assertEqual(
             set(data), {"uid", "nickname", "name", "role", "is_admin", "email",
-                        "email_notify_enabled", "privacy_consented"},
+                        "email_notify_enabled", "privacy_consented", "avatar"},
         )
         self.assertNotIn("sso_subject", data)
         self.assertNotIn("real_id", data)

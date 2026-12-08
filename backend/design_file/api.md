@@ -21,6 +21,9 @@
 | POST | `/auth/logout` | 可用 |
 | GET | `/me` | 可用 |
 | PATCH | `/me` | 可用 |
+| POST | `/me/avatar` | 可用（头像上传/替换） |
+| DELETE | `/me/avatar` | 可用（头像删除） |
+| GET | `/avatars/{uid}` | 可用（头像图片） |
 | DELETE | `/me` | 可用（本人确认注销） |
 | POST | `/me/privacy-consent` | 可用 |
 | GET | `/auth/sso/login` | 预留（501） |
@@ -369,9 +372,12 @@ async function confirmPrivacyConsent() {
   "is_admin": false,
   "email": "student@tongji.edu.cn",
   "email_notify_enabled": true,
-  "privacy_consented": false
+  "privacy_consented": false,
+  "avatar": null
 }
 ```
+
+`avatar` 为头像元数据或 `null`（未上传，默认头像由前端渲染）；已上传时为 `{"type": "png", "size": 12345, "updated_at": "..."}`（格式、字节数、最近上传时间），不返回存储路径与原始文件名。
 
 `PATCH /me` 仅接受 `application/json` 请求体中的 `nickname`、`email_notify_enabled`，可只提供一项；允许 `{}` 原样返回资料。昵称去首尾空白后为 1～32 字；通知开关必须是 JSON 布尔值，字符串、数字及 `null` 不接受。只读字段与未知字段返回 400，成功返回更新后的本人资料。
 
@@ -398,6 +404,18 @@ async function confirmPrivacyConsent() {
 - 注销立即使全部设备上的原账号会话、该邮箱的旧验证码与建号资格失效。原邮箱可重新验码注册，取得独立的普通账号。旧账号的姓名、昵称、邮箱、编号、密码及权限不再用于认证或联系。
 - 本人仍开放的招聘关闭。无人继续审核的申请终止处理并通知申请人，已有录取保留。本人投出的申请在留存期内保留原编号，申请人显示为“已注销用户”。处理中（含暂留）转已撤回，已接受转已失效，两种变更分别通知发布者一次。已拒绝、已撤回、已失效保持原状态。立即清除身份关联、说明及简历。已占名额保留，已满员招聘继续满员。
 - 已发布的招聘及公告可显示“已注销用户”，其公开资料中 `uid`、`role` 为 null。前端隐藏联系入口。本人投稿及发出的聊天正文清除。其他参与者仍可读自己在留存期内发出的消息，此时 `recipient_uid` 为 null。不得将旧会话移交新账号。
+
+### 4.9 用户头像（POST/DELETE /me/avatar、GET /avatars/{uid}）
+
+头像属个人信息处的用户自主展示图片，仅后端契约；前端上传控件与默认头像渲染不在本章范围。详细需求与验收见 `Project_Progress_Record/Sprint3_User_Avatar_Upload/Plan/user_avatar_upload_requirements.md`。
+
+**POST /me/avatar**（已登录）：仅接收 `multipart/form-data`（否则 415），必填单文件字段 `avatar`；重复字段、多文件、未知字段 400。服务端按文件特征校验格式（JPEG/PNG/WebP，特征须与扩展名声明一致），非空且不超过 2 MiB（2,097,152 字节）；不合规 400 `INVALID_AVATAR_FILE`（`data.details.reason` 为 `type`/`size`/`signature`）。上传或整体替换：服务端生成随机文件名存储（不保留原始文件名），替换成功提交后清理旧文件，失败保留原头像并清理半成品。成功 200，`data` 为本人资料（含 `avatar`）。
+
+**DELETE /me/avatar**（已登录）：请求体为空或 `{}`；清除本人头像并删除文件，未上传时幂等 200。成功 `data` 为本人资料（`avatar=null`）。
+
+**GET /avatars/{uid}**（已登录）：按 32 位十六进制公开用户编号返回头像图片文件流（非 JSON 信封），`Content-Type` 为 `image/jpeg`/`image/png`/`image/webp`；用户不存在、未上传或文件缺失 404。头像为对外展示信息，任意登录用户可读；仅本人可上传/删除（按会话身份，管理员无额外读写权），读取不写访问审计。
+
+三个接口均不缓存（`Cache-Control: private, no-store`）。
 
 ## 5. 招募接口
 
