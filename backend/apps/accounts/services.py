@@ -316,8 +316,10 @@ def replace_avatar(user: User, upload) -> User:
         OSError: 文件写入失败。
     """
     with staged_avatar(upload) as stored:
-        previous = user.avatar_file
         with transaction.atomic():
+            # 行锁内重读当前头像路径，串行化并发替换，避免清理过期旧路径残留孤儿文件。
+            current = User.objects.select_for_update().get(pk=user.pk)
+            previous = current.avatar_file
             user.avatar_file = stored.path
             user.avatar_type = stored.type
             user.avatar_size = stored.size
@@ -339,8 +341,10 @@ def clear_avatar(user: User) -> User:
     Returns:
         User: 头像字段已清空的用户对象。
     """
-    previous = user.avatar_file
     with transaction.atomic():
+        # 行锁内重读，与并发替换串行化，清理路径取最新提交值。
+        current = User.objects.select_for_update().get(pk=user.pk)
+        previous = current.avatar_file
         user.avatar_file = None
         user.avatar_type = None
         user.avatar_size = None

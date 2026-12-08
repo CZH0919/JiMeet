@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 from rest_framework.test import APIClient
 
+from apps.accounts import services
 from apps.accounts.models import User
 from apps.core import clock
 from apps.core.errors import ErrorCode
@@ -224,6 +225,38 @@ class AvatarUploadTest(TxTestCase):
         # 任意登录用户可读他人头像
         body = b"".join(self.download(self.user.uid, user=admin).streaming_content)
         self.assertTrue(body.startswith(SIGNATURES["png"]))
+
+    def test_concurrent_replace_leaves_single_file(self):
+        """并发替换仅保留最终头像，不残留孤儿旧文件（行锁内重读旧路径）。"""
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        from django.db import close_old_connections, connections
+
+        self.upload(image_file("png", size=64))
+        self.user.refresh_from_db()
+        self.assertEqual(len(self.stored_files()), 1)
+
+        gate = Barrier(2)
+
+        def replace(kind):
+            close_old_connections()
+            try:
+                gate.wait(timeout=10)
+                services.replace_avatar(User.objects.get(pk=self.user.pk), image_file(kind))
+                return kind
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(replace, kind) for kind in ("jpeg", "webp")]
+            self.assertEqual(sorted(f.result(timeout=20) for f in futures), ["jpeg", "webp"])
+
+        self.user.refresh_from_db()
+        files = self.stored_files()
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].name, Path(self.user.avatar_file).name)
+        self.assertIn(self.user.avatar_type, ("jpeg", "webp"))
 
     def test_profile_surfaces_avatar_metadata_only(self):
         """AT-A-09：本人资料含 avatar 元数据；不泄露存储路径；未上传为 null。"""
