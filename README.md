@@ -99,7 +99,7 @@ cd backend && python manage.py check   # Django 系统检查
 | 脚本 | 作用 |
 | --- | --- |
 | `scripts/dev.cmd` / `dev.ps1` | 日常入口。检查服务器端口与健康检查，缺进程就整套拉起，然后建隧道并打开浏览器；`-Port 5174` 换本地端口 |
-| `scripts/sync.cmd` / `sync-to-server.ps1` | `git bundle` → scp → 服务器 `fetch` + 硬重置；前端由 Vite 热更新，后端由 `runserver` 自动 reload |
+| `scripts/sync.cmd` / `sync-to-server.ps1` | `git bundle` → scp → 服务器 `fetch` + 硬重置；检测到待执行迁移会自动 `migrate`；前端由 Vite 热更新，后端由 `runserver` 自动 reload |
 | `scripts/tunnel.cmd` / `tunnel.ps1` | 只建隧道，前台运行，`Ctrl+C` 断开（服务器服务不受影响） |
 | `scripts/remote/dev_up.sh` / `dev_down.sh` / `dev_status.sh` | 服务器侧整套启停与自检（tmux 会话 `jimeet`，窗口 `api` / `web` / `shell`） |
 | `scripts/remote/set_smtp.sh` | 交互式写入发信账号（输入不回显），写完自动重启并跑 `check_registration_mail` |

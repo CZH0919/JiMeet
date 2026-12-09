@@ -183,7 +183,7 @@ git add -A; git commit -m "feat: ..."
 
 - 前端改动：Vite 在服务器上监听到文件变化，浏览器自动热更新，**无需重启**。
 - 后端改动：`runserver` 会自己 reload；若没生效，`tmux attach -t jimeet` 到 `api` 窗口 `Ctrl+C` 后重跑上面的启动命令。
-- `migrate`、`seed_tags` 等仍是改完代码后在 `shell` 窗口执行。
+- `sync.cmd` 会检测待执行迁移并自动 `migrate`；`seed_tags` 等一次性命令仍需在服务器的 `shell` 窗口手动执行。
 
 ### 方式 B：直接在服务器上编辑（VS Code Remote-SSH，最省事）
 

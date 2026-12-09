@@ -101,4 +101,4 @@ rm -rf ~/pgdata ~/projects/jimeet                            # 删除私有数�
 1. 一次性去掉标记：`Get-ChildItem scripts -Recurse -Filter *.ps1 | Unblock-File`；
 2. 新增三个 `.cmd` 薄包装器 `scripts/dev.cmd`、`scripts/sync.cmd`、`scripts/tunnel.cmd`，内部用 `-NoProfile -ExecutionPolicy Bypass -File` 调起同名 `.ps1` 并透传参数，因此重新下载/重新克隆后仍可直接使用。`.cmd` 与 `.ps1` 逻辑只有一份，包装器不含业务代码。
 
-同时把 README 4.5、`docs/remote-dev.md` 的命令示例统一改为 `.cmd`，排错表新增“未进行数字签名 / 在此系统上禁止运行脚本”一行。验证：`scripts\sync.cmd` 成功把 `main`（含头像功能与 `accounts.0008` 迁移）同步到服务器，`dev.cmd` 在备用端口跑通。
+同时把 README 4.5、`docs/remote-dev.md` 的命令示例统一改为 `.cmd`，排错表新增“未进行数字签名 / 在此系统上禁止运行脚本”一行；`sync-to-server.ps1` 增加迁移自检，检测到待执行迁移时自动 `migrate`（本次头像功能 `accounts.0008` 即由此应用）。验证：`scripts\sync.cmd` 成功把 `main`（含头像功能与 `accounts.0008` 迁移）同步到服务器，`dev.cmd` 在备用端口跑通。
