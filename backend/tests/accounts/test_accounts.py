@@ -170,7 +170,7 @@ class AccountViewsTest(TxTestCase):
         response = self.client.get("/api/v1/me")
         self.assertEqual(set(response.data), {"code", "message", "data", "request_id"})
         self.assertEqual(set(response.data["data"]), {
-            "uid", "nickname", "name", "role", "is_admin", "email", "email_notify_enabled", "privacy_consented",
+            "uid", "nickname", "name", "role", "is_admin", "email", "email_notify_enabled", "privacy_consented", "avatar",
         })
         self.assertFalse(response.data["data"]["privacy_consented"])
         response = self.client.patch("/api/v1/me", {"nickname": " 新昵称 ", "email_notify_enabled": False},

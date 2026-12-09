@@ -71,6 +71,31 @@ class LoginSerializer(RegistrationEmailSerializer):
         return attrs
 
 
+class AvatarUploadSerializer(StrictSerializer):
+    """头像上传输入：必填单个 avatar 文件；multipart 严格单值。"""
+
+    avatar = serializers.FileField(allow_empty_file=True)
+
+    def to_internal_value(self, data):
+        """校验 multipart 字段白名单及单值约束。
+
+        Args:
+            data: 包含上传文件的映射或 QueryDict。
+
+        Returns:
+            dict: 通过字段校验的输入。
+
+        Raises:
+            ValidationError: 字段重复、未知，或缺少 avatar 文件。
+        """
+        if hasattr(data, "getlist"):
+            repeated = {key: "字段不能重复" for key in data if len(data.getlist(key)) != 1}
+            if repeated:
+                raise serializers.ValidationError(repeated)
+            data = dict(data.items())
+        return super().to_internal_value(data)
+
+
 class DevLoginSerializer(StrictSerializer):
     """开发登录只允许编号及可选姓名、邮箱。"""
 
@@ -97,6 +122,24 @@ class ProfileUpdateSerializer(StrictSerializer):
     email_notify_enabled = StrictBooleanField(required=False)
 
 
+def avatar_data(user) -> dict | None:
+    """序列化本人头像元数据；未上传返回 None（默认头像由前端渲染）。
+
+    Args:
+        user: 当前用户实例。
+
+    Returns:
+        dict | None: type、size、updated_at；不返回存储路径与原始文件名。
+    """
+    if not user.avatar_file:
+        return None
+    return {
+        "type": user.avatar_type,
+        "size": user.avatar_size,
+        "updated_at": user.avatar_updated_at,
+    }
+
+
 def profile_data(user) -> dict:
     """序列化当前用户自己的资料。
 
@@ -113,4 +156,5 @@ def profile_data(user) -> dict:
         "role": user.role, "is_admin": user.is_admin, "email": user.email,
         "email_notify_enabled": user.email_notify_enabled,
         "privacy_consented": user.privacy_consented_at is not None,
+        "avatar": avatar_data(user),
     }

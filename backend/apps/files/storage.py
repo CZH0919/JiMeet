@@ -13,7 +13,8 @@ from django.conf import settings
 from apps.core import clock
 from apps.core.tx import assert_not_in_atomic
 from apps.files.validators import (
-    MAX_RESUME_SIZE, clean_resume_name, invalid_resume, resume_extension, validate_resume,
+    MAX_AVATAR_SIZE, MAX_RESUME_SIZE, clean_resume_name, invalid_avatar, invalid_resume,
+    resume_extension, validate_avatar, validate_resume,
 )
 
 logger = logging.getLogger(__name__)
@@ -254,3 +255,150 @@ def cleanup_orphans(*, older_than: timedelta = timedelta(hours=24),
         deleted += removed
         failed += errors
     return CleanupReport(scanned, deleted, failed)
+
+
+@dataclass(frozen=True)
+class StoredAvatar:
+    """可写入用户头像字段的相对路径、实际大小及格式。"""
+
+    path: str
+    size: int
+    type: str
+
+
+def _avatar_root() -> Path:
+    """读取头像存储目录（独立私有目录，不提供公开 URL）。
+
+    Returns:
+        Path: AVATAR_FILE_ROOT，不创建目录。
+    """
+    return Path(settings.AVATAR_FILE_ROOT)
+
+
+def _checked_avatar_path(path: str) -> Path:
+    """将存储相对路径解析为受限的绝对头像文件路径。
+
+    Args:
+        path: 相对 AVATAR_FILE_ROOT 的头像路径，须位于 avatars 子目录内。
+
+    Returns:
+        Path: 解析符号链接后的文件路径。
+
+    Raises:
+        PermissionError: 绝对路径、根目录或文件路径越界，含符号链接逃逸。
+    """
+    root = _avatar_root()
+    candidate = Path(path)
+    if candidate.is_absolute():
+        raise PermissionError("头像路径必须为相对路径")
+    resolved = (root / candidate).resolve()
+    resolved_root = (root / "avatars").resolve()
+    if not resolved_root.is_relative_to(root.resolve()) or not resolved.is_relative_to(resolved_root) or resolved == resolved_root:
+        raise PermissionError("头像路径超出存储目录")
+    return resolved
+
+
+def save_avatar(upload) -> StoredAvatar:
+    """在事务外校验上传并以随机路径排他创建头像文件。
+
+    文件权限为 0600；不覆盖已有文件。失败只清理本次创建的文件，并恢复上传对象的读取位置。
+
+    Args:
+        upload: 可读、可定位的上传对象，含 name 与 size。
+
+    Returns:
+        StoredAvatar: 相对路径、实际字节数及按文件特征确认的格式。
+
+    Raises:
+        RuntimeError: 调用方已在数据库事务中。
+        ValidationFailed: 头像校验失败，或写入过程中实际内容为空/超限。
+        OSError: 路径越界、随机名称碰撞、目录创建或文件写入失败。
+    """
+    assert_not_in_atomic()
+    avatar_type = validate_avatar(upload)
+    extension = "jpg" if avatar_type == "jpeg" else avatar_type
+    now = clock.now()
+    relative = f"avatars/{now:%Y/%m}/{uuid4().hex}.{extension}"
+    destination = _checked_avatar_path(relative)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    position = upload.tell()
+    created = False
+    try:
+        descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        created = True
+        with os.fdopen(descriptor, "wb") as output:
+            upload.seek(0)
+            size = 0
+            while True:
+                chunk = upload.read(65536)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > MAX_AVATAR_SIZE:
+                    raise invalid_avatar("size")
+                output.write(chunk)
+            if size == 0:
+                raise invalid_avatar("size")
+            output.flush()
+            os.fsync(output.fileno())
+        return StoredAvatar(relative, size, avatar_type)
+    except BaseException:
+        if created:
+            discard_avatar(relative)
+        raise
+    finally:
+        upload.seek(position)
+
+
+@contextmanager
+def staged_avatar(upload) -> Iterator[StoredAvatar]:
+    """暂存新头像，并在调用块抛出异常时清理。
+
+    正常退出保留文件；调用方负责提交业务引用及在成功后清理被替换文件。
+
+    Args:
+        upload: 传给 save_avatar 的上传对象。
+
+    Yields:
+        StoredAvatar: 本次已保存的头像文件元数据。
+    """
+    stored = save_avatar(upload)
+    try:
+        yield stored
+    except BaseException:
+        discard_avatar(stored.path)
+        raise
+
+
+def open_avatar(path: str) -> BinaryIO:
+    """校验存储路径后以二进制模式打开头像。
+
+    仅检查存储边界；登录校验由调用方负责。
+
+    Args:
+        path: 相对 AVATAR_FILE_ROOT 的头像路径。
+
+    Returns:
+        BinaryIO: 打开的只读文件句柄，由调用方关闭。
+
+    Raises:
+        OSError: 路径越界、文件缺失、权限不足或打开失败。
+    """
+    return _checked_avatar_path(path).open("rb")
+
+
+def discard_avatar(path: str) -> bool:
+    """删除受限目录内的头像文件，不存在视为已清理。
+
+    Args:
+        path: 头像相对路径。
+
+    Returns:
+        bool: 删除成功或文件不存在为 True；路径无效或删除失败时记脱敏日志并返回 False。
+    """
+    try:
+        _checked_avatar_path(path).unlink(missing_ok=True)
+        return True
+    except (OSError, ValueError):
+        logger.warning("头像文件清理失败")
+        return False

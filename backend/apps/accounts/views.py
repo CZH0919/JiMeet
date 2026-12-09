@@ -4,19 +4,22 @@ from ipaddress import ip_address
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.http import FileResponse
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import ParseError, UnsupportedMediaType, ValidationError
-from rest_framework.parsers import JSONParser
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import ratelimit, verification
+from apps.accounts.models import User
 from apps.accounts.cancellation import cancel_account
 from apps.accounts.serializers import (
+    AvatarUploadSerializer,
     CancelAccountSerializer,
     DevLoginSerializer,
     LoginSerializer,
@@ -28,16 +31,20 @@ from apps.accounts.serializers import (
 )
 from apps.accounts.services import (
     PASSWORD_BACKEND,
+    clear_avatar,
     give_privacy_consent,
     login_with_code,
     login_with_password,
     register_with_password,
+    replace_avatar,
     update_profile,
 )
+from apps.files.storage import open_avatar
 from apps.accounts.sso import DevSSOProvider
 from apps.core.errors import ErrorCode, NotFound
 from apps.core.responses import created, envelope, ok
-from apps.core.views import PrivateAPIView
+from apps.core.serializers import EmptyBodySerializer
+from apps.core.views import PrivateAPIView, validate_data
 
 
 def _client_ip(request) -> str:
@@ -386,3 +393,85 @@ class SSOReservedView(APIView):
             Response: HTTP 501、code=INTERNAL_ERROR、message=预留、data=None。
         """
         return Response(envelope(ErrorCode.INTERNAL_ERROR, "预留"), status=501)
+
+
+AVATAR_CONTENT_TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+
+class AvatarView(PrivateAPIView):
+    """本人头像的上传/整体替换（multipart）与删除（恢复默认展示）。"""
+
+    parser_classes = [MultiPartParser, JSONParser]
+
+    def post(self, request):
+        """POST /api/v1/me/avatar：上传或整体替换本人头像。
+
+        仅接收 multipart/form-data，必填单文件字段 avatar；校验格式、大小与
+        文件特征（信任以特征为准）；替换成功后清理旧文件，失败保留原头像。
+
+        Args:
+            request: multipart 请求，含单个 avatar 文件。
+
+        Returns:
+            Response: HTTP 200，data 为本人资料（含头像元数据）。
+
+        Raises:
+            UnsupportedMediaType: 非 multipart 请求，返回 415。
+            ValidationError: 缺失文件、重复或未知字段，返回 400。
+            ValidationFailed: 头像不合规，返回 400 INVALID_AVATAR_FILE。
+        """
+        if request.content_type.split(";")[0].strip() != "multipart/form-data":
+            raise UnsupportedMediaType(request.content_type)
+        serializer = AvatarUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = replace_avatar(request.user, serializer.validated_data["avatar"])
+        return ok(profile_data(user))
+
+    def delete(self, request):
+        """DELETE /api/v1/me/avatar：清除本人头像；未上传时幂等。
+
+        Args:
+            request: 请求体为空或 JSON 空对象。
+
+        Returns:
+            Response: HTTP 200，data 为本人资料（avatar 为 null）。
+
+        Raises:
+            ValidationError: 提供了业务字段，返回 400。
+        """
+        validate_data(EmptyBodySerializer, request.data)
+        user = clear_avatar(request.user)
+        return ok(profile_data(user))
+
+
+class AvatarDownloadView(PrivateAPIView):
+    """按公开用户编号读取头像图片文件流；任意登录用户可读。"""
+
+    def get(self, request, uid):
+        """GET /api/v1/avatars/{uid}：头像图片文件流（非 JSON 信封）。
+
+        Args:
+            request: 已登录请求，不接受查询参数。
+            uid: 目标用户的 32 位十六进制公开编号。
+
+        Returns:
+            FileResponse: HTTP 200 的图片流，Content-Type 按存储格式；禁止缓存。
+
+        Raises:
+            NotFound: 用户不存在、未上传头像或文件缺失，返回 404。
+        """
+        user = User.objects.filter(uid=uid).first()
+        if user is None or not user.avatar_file:
+            raise NotFound("头像不存在")
+        try:
+            stream = open_avatar(user.avatar_file)
+        except OSError:
+            raise NotFound("头像不存在") from None
+        try:
+            return FileResponse(
+                stream, as_attachment=False,
+                content_type=AVATAR_CONTENT_TYPES[user.avatar_type],
+            )
+        except BaseException:
+            stream.close()
+            raise
