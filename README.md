@@ -9,6 +9,7 @@
 | --- | --- | --- |
 | 注册 / 登录 / 会话 | 后端 `/auth/register/send-code`、`/auth/register/verify-code`、`/auth/register` 及登录、会话接口 | 三步注册（邮箱 → 验证码 → 设置密码）；已注册邮箱只在验码成功后提示；支持密码或验证码登录，使用 CSRF 和 Session Cookie |
 | 个人资料 | 后端 `GET/PATCH/DELETE /me`、`POST /me/privacy-consent` | 支持昵称修改与隐私确认；账号注销位于右上账号菜单（影响说明 + 二次确认）；注销后申请记录匿名保留，处理中→已撤回、已接受→已失效，名额与满员状态不变；账号菜单与各提示文案可查看完整的《个人信息处理告知》 |
+| 用户头像 | 后端 `POST/DELETE /me/avatar`、`GET /avatars/{uid}` | 个人中心上传/替换/删除头像（JPG/PNG/WebP ≤2 MiB）；页头、招聘发布者、对方主页、聊天与申请列表展示；未设置或读取失败时显示昵称首字 |
 | 公告（首页） | 后端 `/announcements`、`/announcement-submissions`、`/recruitments?announcement_id=` | 首页即公告页，按发布时间倒序分页；普通用户先看投稿规则再投稿，管理员直接发布或领取审核；公告发布后不可编辑；公告详情列出关联招聘 |
 | 招聘 | 后端 `/recruitments`、`/me/recruitments`、`/tags` | 类型/标签/状态/关键词筛选，分页；支持发布者补充说明；发布时可选一条已发布公告建立关联，编辑时保留原关联 |
 | 申请与简历 | 后端 `/me/applications`、`/recruitments/{id}/applications`、`/applications/{id}` 等 | 上传 PDF/DOC/DOCX（≤10 MiB）、修改、撤回、确认/暂留/拒绝、下载；已注销申请人的条目显示为「已注销用户」 |
@@ -145,7 +146,7 @@ src/
 │  ├─ ui/                     Button、Field、Modal、ConfirmDialog、StatusBadge、Pagination、Feedback、ToastHost
 │  ├─ job/                    JobCard、JobTypeTag、QuotaProgress
 │  ├─ announcement/           PublishAnnouncementButton（投稿规则弹窗）
-│  ├─ account/                CancelAccountDialog（注销确认）、PrivacyNotice（个人信息处理告知弹窗与入口）
+│  ├─ account/                CancelAccountDialog（注销确认）、PrivacyNotice（个人信息处理告知弹窗与入口）、Avatar / AvatarDialog（头像展示与设置）
 │  ├─ application/            ApplyDialog、EditApplicationDialog、FileUploader、ResumePreview
 │  └─ guards.tsx              路由守卫（RequireAuth / RequireAdmin）
 ├─ content/                   静态长文本（privacyNotice.ts：个人信息处理告知唯一正文）
@@ -188,8 +189,9 @@ src/
 | 公告编辑 | 后端对公告 PATCH 返回 405，前端已移除编辑入口；已发布公告需删除后重新发布 |
 | 招聘关联公告 | 关联只能在发布招聘时选择，编辑时保留原关联、不可修改；公告删除后招聘仍可独立查看，关联入口消失 |
 | 已注销用户 | 申请记录在留存期内保留；发布者看到「已注销用户」，无法查看原身份、说明与简历，已占名额与满员状态不变 |
+| 用户头像 | 后端已提供头像上传/删除与鉴权读取；当前支持 JPG/PNG/WebP、≤2 MiB。未上传时显示昵称首字；头像仅登录用户可读 |
+| 头像注销清理 | 当前后端注销流程未显式清理 `avatar_file` 等字段与文件；前端注销后头像随 `uid` 置空不再展示。建议后端在注销事务中补齐清理，详见 12.9 记录 |
 | 个人信息处理告知 | 当前文本依据 SRS 3.1 的收集、可见范围、180 天申请留存、6 个月聊天留存、注销与审计规则整理，属于产品初稿；如学校发布正式模板，替换 `src/content/privacyNotice.ts` 即可，无需改页面 |
-| 用户头像 | 后端 `GET/PATCH /me` 暂无头像字段，也没有公开图片上传/读取接口，暂未实现；当前以昵称首字显示。后端补充接口后再接入上传与全局展示 |
 | 通知历史 | 面板首屏最多 100 条，可继续加载；未读数以 `/notifications/unread-count` 为准，不受面板已加载条数限制 |
 | 邮件通知 | 业务通知使用站内渠道。`email_notify_enabled` 为兼容字段，不控制注册验证码 |
 | 学校 SSO | 两个 SSO 入口返回 501；正式注册通过同济邮箱验证码验证归属 |
@@ -207,6 +209,8 @@ src/
 - Sprint 3 前端适配与交付记录：[`Project_Progress_Record/Sprint3_FrontEnd/Record/frontend_sprint3_delivery.md`](Project_Progress_Record/Sprint3_FrontEnd/Record/frontend_sprint3_delivery.md)
 - 12.1 测试反馈前端修复记录：[`Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md`](Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md)
 - 12.7 UI 微调记录：[`Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_ui_tweak_1207.md`](Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_ui_tweak_1207.md)
+- 12.9 头像上传适配记录：[`Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_avatar_upload_record_1209.md`](Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_avatar_upload_record_1209.md)
+- 后端头像接口需求与交付：[`Project_Progress_Record/Sprint3_User_Avatar_Upload/`](Project_Progress_Record/Sprint3_User_Avatar_Upload/)
 - 前端文案规范：[`docs/ui-copy-guide.md`](docs/ui-copy-guide.md)
 - 后端交付说明：[Sprint 3 最终交付](Project_Progress_Record/Sprint3_BackEnd/Record/stage_06_delivery.md)
 - 需求文档：[软件需求规格说明 3.1](file/tasks/软件需求规格说明3.1.md)

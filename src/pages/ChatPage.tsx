@@ -14,6 +14,7 @@ import { toast } from '@/stores/toast';
 import { formatRelative } from '@/domain/format';
 import { messageLength, validateMessage, LIMITS } from '@/domain/validation';
 import { Button } from '@/components/ui/Button';
+import { Avatar } from '@/components/account/Avatar';
 
 const MESSAGE_PAGE_SIZE = MAX_PAGE_SIZE;
 
@@ -312,9 +313,7 @@ export function ChatPage() {
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-sm font-medium text-primary">
-                    {c.peer.name.slice(0, 1)}
-                  </span>
+                  <Avatar uid={c.peer.id || null} name={c.peer.name} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.peer.name}</span>
                   {c.unreadCount > 0 && (
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
@@ -356,6 +355,9 @@ export function ChatPage() {
                 >
                   <ChevronLeft size={18} />
                 </button>
+                {active && (
+                  <Avatar uid={active.peer.id || null} name={active.peer.name} size="xs" />
+                )}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                   {active?.peer.name ?? '会话'}
                 </span>

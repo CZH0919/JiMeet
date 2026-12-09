@@ -8,6 +8,7 @@ import { useChatUnread } from '@/features/useChatUnread';
 import { useUnreadCount } from '@/features/useNotifications';
 import { usePendingSubmissionCount } from '@/features/useSubmissionReview';
 import { CancelAccountDialog } from '@/components/account/CancelAccountDialog';
+import { Avatar } from '@/components/account/Avatar';
 import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
 
@@ -94,9 +95,7 @@ export function AppHeader() {
                 aria-expanded={menuOpen}
                 aria-label="账号菜单"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
-                  {user.name.slice(0, 1)}
-                </span>
+                <Avatar uid={user.id} name={user.name} avatar={user.avatar} size="sm" />
                 <span className="hidden max-w-[7rem] truncate text-sm font-medium text-ink sm:block">
                   {user.name}
                 </span>

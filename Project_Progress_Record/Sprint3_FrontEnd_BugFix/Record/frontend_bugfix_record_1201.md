@@ -141,4 +141,4 @@ git status --ignored --short      # 确认 .tmp/、dist/、node_modules/ 被忽�
 
 ## 8. 后续
 
-2026-12-07 的首页标题、手机端消息红点与头像需求确认见 [12.7 UI 微调记录](frontend_ui_tweak_1207.md)。
+2026-12-07 的首页标题、手机端消息红点与头像需求确认见 [12.7 UI 微调记录](frontend_ui_tweak_1207.md)；2026-12-09 后端头像接口更新后的前端适配见 [12.9 头像适配记录](frontend_avatar_upload_record_1209.md)。

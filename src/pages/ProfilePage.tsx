@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  Camera,
   Download,
   FileText,
   Inbox,
@@ -28,6 +29,8 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { Avatar } from '@/components/account/Avatar';
+import { AvatarDialog } from '@/components/account/AvatarDialog';
 import { PrivacyNoticeButton } from '@/components/account/PrivacyNotice';
 import { EditApplicationDialog } from '@/components/application/EditApplicationDialog';
 import { ResumePreview } from '@/components/application/ResumePreview';
@@ -85,6 +88,7 @@ export function ProfilePage() {
   const [editTarget, setEditTarget] = useState<Application | null>(null);
   const [previewTarget, setPreviewTarget] = useState<Application | null>(null);
   const [busy, setBusy] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [nickOpen, setNickOpen] = useState(false);
   const [nickname, setNickname] = useState(user?.name ?? '');
   const [nickErr, setNickErr] = useState<string | null>(null);
@@ -140,9 +144,18 @@ export function ProfilePage() {
     <div className="page-shell py-8 sm:py-10">
       {/* 个人信息卡 */}
       <section className="panel flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary">
-          {user.name.slice(0, 1)}
-        </span>
+        <div className="relative mx-auto shrink-0 sm:mx-0">
+          <Avatar uid={user.id} name={user.name} avatar={user.avatar} size="lg" />
+          <button
+            type="button"
+            onClick={() => setAvatarOpen(true)}
+            aria-label="更换头像"
+            title="更换头像"
+            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-ink2 shadow-card transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <Camera size={14} />
+          </button>
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-lg font-semibold text-ink">{user.name}</span>
@@ -348,6 +361,8 @@ export function ProfilePage() {
           />
         )}
       </Modal>
+
+      <AvatarDialog open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </div>
   );
 }
@@ -512,6 +527,7 @@ function ReceivedTab({
         <div key={app.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
+              <Avatar uid={app.applicant.id || null} name={app.applicant.name} size="xs" />
               <span className="text-sm font-semibold text-ink">{app.applicant.name}</span>
               {!app.applicant.cancelled && (
                 <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
