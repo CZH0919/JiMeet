@@ -85,13 +85,7 @@
 
 ## 6. 界面参考
 
-| 桌面端首页（通知公告） | 小喇叭通知面板 |
-| --- | --- |
-| ![首页](../../../docs/frontend/images/home.png) | ![通知面板](../../../docs/frontend/images/notification-panel.png) |
-
-登录页（学号 + 固定邮箱后缀）：![登录页](../../../docs/frontend/images/login.png)
-
-移动端首页（390px）：![移动端首页](../../../docs/frontend/images/mobile-home.png)
+界面截图未随代码入库，自查时对照以下页面：桌面端首页（通知公告列表与小喇叭通知面板）、登录页（学号 + 固定邮箱后缀）、移动端首页（390px，导航与红点不裁剪）。
 
 ## 7. 已知边界
 

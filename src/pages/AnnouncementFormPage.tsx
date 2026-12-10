@@ -3,17 +3,15 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { AnnouncementTimeKind } from '@/domain/models';
 import { repo } from '@/data';
-import { useAsync } from '@/features/useAsync';
 import { useAuth } from '@/features/useAuth';
-import { formatDateTime, fromLocalInputValue, toLocalInputValue } from '@/domain/format';
-import { JOB_STATUS_LABEL } from '@/domain/labels';
+import { fromLocalInputValue, toLocalInputValue } from '@/domain/format';
 import {
   validateAnnouncementForm,
   type AnnouncementInput,
   type FieldErrors,
 } from '@/domain/validation';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Select, Textarea } from '@/components/ui/Field';
+import { Field, Input, Textarea } from '@/components/ui/Field';
 import { InfoBanner, PageLoader } from '@/components/ui/Feedback';
 import { toast } from '@/stores/toast';
 import { clsx } from 'clsx';
@@ -24,23 +22,18 @@ const EMPTY: AnnouncementInput = {
   timeKind: 'deadline',
   eventAt: '',
   linkUrl: '',
-  recruitmentId: null,
 };
 
 /**
  * 发布公告 / 投稿公告。
- * 管理员直接发布（跳过审核，可关联招聘）；普通用户提交待审稿，提交后不能改稿、撤回。
+ * 管理员直接发布（跳过审核）；普通用户提交待审稿，提交后不能改稿、撤回。
+ * 招聘与公告的关联在发布招聘时选择，公告表单不再关联招聘。
  * 公告不支持编辑，后端对 PATCH 返回 405。
  */
 export function AnnouncementFormPage() {
   const { user, ready } = useAuth();
   const navigate = useNavigate();
   const isAdmin = user?.isAdmin === true;
-
-  const recruitments = useAsync(
-    () => (isAdmin ? repo.jobs.list({ type: 'all', page: 1, pageSize: 50 }) : Promise.resolve(null)),
-    [isAdmin],
-  );
 
   const [form, setForm] = useState<AnnouncementInput>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors<AnnouncementInput>>({});
@@ -53,7 +46,7 @@ export function AnnouncementFormPage() {
     setForm((f) => ({ ...f, [k]: v }));
 
   const submit = async () => {
-    const errs = validateAnnouncementForm(isAdmin ? form : { ...form, recruitmentId: null });
+    const errs = validateAnnouncementForm(form);
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       toast.error('请检查表单中的错误项');
@@ -66,13 +59,7 @@ export function AnnouncementFormPage() {
         toast.success('公告已发布');
         navigate(`/announcements/${created.id}`, { replace: true });
       } else {
-        const submission = await repo.announcements.submit({
-          title: form.title,
-          content: form.content,
-          timeKind: form.timeKind,
-          eventAt: form.eventAt,
-          linkUrl: form.linkUrl,
-        });
+        const submission = await repo.announcements.submit(form);
         toast.success('投稿已提交，等待管理员审核');
         navigate(`/me?tab=submissions&highlight=${submission.id}`, { replace: true });
       }
@@ -94,14 +81,14 @@ export function AnnouncementFormPage() {
 
       <h1 className="text-xl font-bold text-ink">{isAdmin ? '发布公告' : '投稿公告'}</h1>
       <p className="mt-1 text-sm text-ink2">
-        {isAdmin ? '直接发布竞赛与活动公告。' : '投稿经管理员审核后发布。'}
+        {isAdmin ? '管理员发布后立即展示在首页。' : '投稿经管理员审核后展示在首页。'}
       </p>
 
       <div className="mt-5">
         <InfoBanner>
           {isAdmin
-            ? '公告发布后不可编辑，如需更正请删除后重新发布。'
-            : '仅限竞赛/活动信息；需管理员审核，预计 24 小时内处理；每日最多 5 条，提交后不可改稿或撤回。'}
+            ? '公告发布后不可编辑；如需更正，请删除后重新发布。'
+            : '仅限竞赛与活动信息；每日最多 5 条，同时待审最多 5 条；提交后不可修改或撤回。'}
         </InfoBanner>
       </div>
 
@@ -137,7 +124,7 @@ export function AnnouncementFormPage() {
             </div>
           </Field>
 
-          <Field label="具体时间" required error={errors.eventAt} hint="允许填写已过去的时间">
+          <Field label="具体时间" required error={errors.eventAt} hint="可填写已过去的时间">
             <Input
               type="datetime-local"
               value={form.eventAt ? toLocalInputValue(form.eventAt) : ''}
@@ -168,23 +155,6 @@ export function AnnouncementFormPage() {
             maxLength={500}
           />
         </Field>
-
-        {isAdmin && (
-          <Field label="关联招聘（选填）" error={errors.recruitmentId} hint="关联后公告详情可跳转到对应招聘">
-            <Select
-              value={form.recruitmentId ?? ''}
-              onChange={(e) => set('recruitmentId', e.target.value ? Number(e.target.value) : null)}
-              invalid={!!errors.recruitmentId}
-            >
-              <option value="">不关联</option>
-              {(recruitments.data?.items ?? []).map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.title}（{JOB_STATUS_LABEL[job.status]} · {formatDateTime(job.deadline)} 截止）
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
 
         <div className="flex justify-end gap-3 border-t border-line pt-5">
           <Button variant="secondary" onClick={() => navigate(-1)}>

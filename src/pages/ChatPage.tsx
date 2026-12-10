@@ -8,11 +8,13 @@ import { repo } from '@/data';
 import { fetchAllPages } from '@/data/fetchAll';
 import { ApiError } from '@/data/http/client';
 import { useAsync } from '@/features/useAsync';
+import { notifyChatUnreadChanged } from '@/features/useChatUnread';
 import { useSession } from '@/stores/session';
 import { toast } from '@/stores/toast';
 import { formatRelative } from '@/domain/format';
 import { messageLength, validateMessage, LIMITS } from '@/domain/validation';
 import { Button } from '@/components/ui/Button';
+import { Avatar } from '@/components/account/Avatar';
 
 const MESSAGE_PAGE_SIZE = MAX_PAGE_SIZE;
 
@@ -173,6 +175,7 @@ export function ChatPage() {
         if (updated > 0) {
           void refreshUnread();
           refreshList();
+          notifyChatUnreadChanged();
         }
       })
       .catch(() => {
@@ -262,7 +265,7 @@ export function ChatPage() {
               </span>
             )}
           </h1>
-          <p className="mt-1 text-sm text-ink2">与招聘发布者或申请人一对一沟通，内容仅双方可见</p>
+          <p className="mt-1 text-sm text-ink2">与招聘发布者或申请人沟通，内容仅双方可见</p>
         </div>
       </div>
 
@@ -297,7 +300,7 @@ export function ChatPage() {
             )}
             {!conversations.loading && !conversations.error && filtered.length === 0 && (
               <p className="px-4 py-6 text-center text-xs text-muted">
-                暂无会话，可从招聘详情「聊一聊」或申请列表发起
+                暂无会话，可从招聘详情或申请列表发消息
               </p>
             )}
             {filtered.map((c) => (
@@ -310,9 +313,7 @@ export function ChatPage() {
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-sm font-medium text-primary">
-                    {c.peer.name.slice(0, 1)}
-                  </span>
+                  <Avatar uid={c.peer.id || null} name={c.peer.name} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.peer.name}</span>
                   {c.unreadCount > 0 && (
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
@@ -354,6 +355,9 @@ export function ChatPage() {
                 >
                   <ChevronLeft size={18} />
                 </button>
+                {active && (
+                  <Avatar uid={active.peer.id || null} name={active.peer.name} size="xs" />
+                )}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                   {active?.peer.name ?? '会话'}
                 </span>

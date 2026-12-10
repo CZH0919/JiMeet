@@ -5,11 +5,24 @@
 
 export type UserRole = 'student' | 'teacher';
 
+/** 头像元数据：未上传时为 null，默认头像由前端渲染 */
+export type AvatarType = 'jpeg' | 'png' | 'webp';
+
+export interface AvatarInfo {
+  type: AvatarType;
+  /** 字节数，后端上限 2 MiB */
+  size: number;
+  /** 最近上传/替换时间（ISO 8601） */
+  updatedAt: string;
+}
+
 /** 公共用户：后端只暴露 uid / nickname / role，不含姓名、邮箱 */
 export interface PublicUser {
   id: string; // 32 位十六进制 uid；已注销用户为 ''
-  name: string; // 展示名（nickname）
+  name: string; // 展示名（nickname）；已注销用户为「已注销用户」
   role: UserRole;
+  /** 身份已切断：隐藏主页、联系、简历与师生身份 */
+  cancelled: boolean;
 }
 
 /** 本人资料（GET /me） */
@@ -23,6 +36,8 @@ export interface User {
   isAdmin: boolean;
   email?: string;
   privacyConsented: boolean;
+  /** 头像元数据；null 表示未上传，使用默认头像 */
+  avatar: AvatarInfo | null;
   /** 兼容字段：不代表可用邮件功能，前端不作为开关展示 */
   emailNotifyEnabled: boolean;
 }
@@ -61,6 +76,8 @@ export interface Job {
   description: string;
   /** 发布者的招聘补充说明（与申请附带的说明是两回事） */
   note: string | null;
+  /** 发布时关联的公告；编辑不可修改，公告删除后为空 */
+  announcementId: string | null;
   tags: Tag[];
   minHeadcount: number | null;
   maxHeadcount: number;
@@ -172,9 +189,6 @@ export interface Announcement {
   timeKind: AnnouncementTimeKind;
   eventAt: string;
   linkUrl: string | null;
-  recruitmentId: string | null;
-  /** 关联招募当前是否仍可访问 */
-  recruitmentAvailable: boolean;
   author: PublicUser;
   createdAt: string;
   updatedAt: string;
@@ -228,6 +242,7 @@ export type NotificationType =
   | 'application_withdrawn'
   | 'application_updated'
   | 'anonymous_withdrawal'
+  | 'anonymous_acceptance_invalidated'
   | 'recruitment_closed'
   | 'recruitment_updated'
   | 'recruitment_deleted'
@@ -266,6 +281,8 @@ export interface JobQuery {
   keyword?: string; // 后端 q
   tagId?: number; // 后端 tag（单个）
   status?: JobStatus;
+  /** 后端 announcement_id：查询某条公告下的相关招聘 */
+  announcementId?: number;
   page: number;
   pageSize: number;
 }

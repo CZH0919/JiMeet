@@ -44,7 +44,7 @@ const CODE_MESSAGES: Record<string, string> = {
   SUBMISSION_ALREADY_PROCESSED: '该投稿已通过或已驳回，不能重复处理',
   PRIVACY_NOT_CONSENTED: '请先确认个人信息处理告知',
   SELF_APPLICATION_FORBIDDEN: '不能申请本人发布的招聘',
-  RECRUITMENT_NOT_OPEN: '当前不允许新投递',
+  RECRUITMENT_NOT_OPEN: '当前不允许新的申请',
   RECRUITMENT_NOT_EDITABLE: '当前不允许编辑、关闭或删除',
   RECRUITMENT_FULL: '已满员，不能再接受申请',
   PROCESSING_WINDOW_CLOSED: '处理窗口已关闭',
@@ -52,6 +52,7 @@ const CODE_MESSAGES: Record<string, string> = {
   DUPLICATE_APPLICATION: '你已申请过该招聘',
   APPLICATION_NOT_PROCESSING: '该申请已不是处理中',
   INVALID_RESUME_FILE: '简历文件校验失败',
+  INVALID_AVATAR_FILE: '头像文件校验失败',
   INTERNAL_ERROR: '服务暂时不可用，请稍后重试',
   SSO_UNAVAILABLE: '统一身份认证服务暂时不可用',
 };
@@ -79,6 +80,13 @@ const RESUME_REASON_MESSAGES: Record<string, string> = {
   signature: '简历文件内容与扩展名不符，请勿直接修改扩展名',
 };
 
+/** 头像文件校验失败时 `data.details.reason` 的取值 → 可读说明 */
+const AVATAR_REASON_MESSAGES: Record<string, string> = {
+  type: '头像仅支持 JPG / PNG / WebP 格式',
+  size: '头像不得超过 2 MB',
+  signature: '头像图片内容与扩展名不符，请选择真实的图片文件',
+};
+
 /**
  * 错误文案组装：
  * 校验类错误直接给出具体原因，不再拼成「参数校验失败（这个密码太常见了。）」；
@@ -88,6 +96,10 @@ function describeError(code: string, message: string, details?: unknown): string
   if (code === 'INVALID_RESUME_FILE' && details && typeof details === 'object' && !Array.isArray(details)) {
     const reason = (details as Record<string, unknown>).reason;
     if (typeof reason === 'string' && RESUME_REASON_MESSAGES[reason]) return RESUME_REASON_MESSAGES[reason];
+  }
+  if (code === 'INVALID_AVATAR_FILE' && details && typeof details === 'object' && !Array.isArray(details)) {
+    const reason = (details as Record<string, unknown>).reason;
+    if (typeof reason === 'string' && AVATAR_REASON_MESSAGES[reason]) return AVATAR_REASON_MESSAGES[reason];
   }
 
   const own = message.trim();
@@ -232,6 +244,14 @@ export async function fetchCsrf(): Promise<string> {
   const data = await http.get<{ csrf_token: string }>('/auth/csrf');
   setCsrfToken(data.csrf_token);
   return data.csrf_token;
+}
+
+/**
+ * 头像图片地址：需登录后由浏览器携带会话 Cookie 读取。
+ * 未上传或用户不存在返回 404，展示组件据此回退默认头像。
+ */
+export function avatarFileUrl(uid: string): string {
+  return `${API_BASE}/avatars/${encodeURIComponent(uid)}`;
 }
 
 /**
