@@ -29,6 +29,14 @@ git -C "$HOME/projects/jimeet" fetch -q /tmp/sync.bundle main
 git -C "$HOME/projects/jimeet" reset --hard -q FETCH_HEAD
 chmod +x "$HOME/projects/jimeet"/scripts/remote/*.sh
 git -C "$HOME/projects/jimeet" log --oneline -1
+cd "$HOME/projects/jimeet/backend" || exit 0
+if [ -f .env ]; then
+  set -a; . ./.env; set +a
+  if ! .venv/bin/python manage.py migrate --check >/dev/null 2>&1; then
+    echo "检测到待执行迁移，正在应用 ..."
+    .venv/bin/python manage.py migrate --noinput | tail -3
+  fi
+fi
 '@
 
 Write-Host "同步完成。前端改动 Vite 会自动热更新，后端 runserver 一般也会自己 reload。" -ForegroundColor Cyan
@@ -36,4 +44,4 @@ Write-Host "若后端改动没生效，在服务器整套重启（约 5 秒）�
 @"
   ssh $HostAlias 'bash ~/projects/jimeet/scripts/remote/dev_down.sh; bash ~/projects/jimeet/scripts/remote/dev_up.sh'
 "@ | Write-Host
-Write-Host "有数据库迁移时，另外在服务器 backend 目录执行 .venv/bin/python manage.py migrate" -ForegroundColor DarkGray
+Write-Host "数据库迁移已在上一步自动检查并应用；如需手动执行，见 docs/remote-dev.md 第 5 节" -ForegroundColor DarkGray

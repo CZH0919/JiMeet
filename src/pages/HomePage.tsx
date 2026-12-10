@@ -15,7 +15,7 @@ import { Pagination } from '@/components/ui/Pagination';
 const PAGE_SIZE = 6;
 
 /**
- * 首页 = 通知公告。
+ * 首页 = 公告。
  * 公告与「招聘」不同类：管理员可直接发布，普通用户投稿经审核后发布，
  * 按发布时间倒序展示。首页提供发布公告入口；管理员另有带待审红点的审核工作台入口。
  */
@@ -34,7 +34,7 @@ export function HomePage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ink sm:text-[30px]">
-              通知公告
+              公告
             </h1>
             <p className="mt-2 text-sm text-ink2">校内竞赛与活动公告</p>          </div>
           <div className="flex flex-wrap items-center gap-2">

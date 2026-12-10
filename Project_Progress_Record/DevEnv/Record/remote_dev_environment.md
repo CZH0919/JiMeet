@@ -49,9 +49,9 @@
 | 文件 | 说明 |
 | --- | --- |
 | `docs/remote-dev.md` | 远程开发手册：原理图、现状、日常使用、改代码两种方式、常用命令、排错表、安全边界、脚本清单 |
-| `scripts/dev.ps1` | 日常入口：检查服务器 → 必要时整套拉起 → 建隧道 → 打开浏览器 |
-| `scripts/tunnel.ps1` | 只建隧道（前台），支持换本地端口 |
-| `scripts/sync-to-server.ps1` | 已提交代码打包同步到服务器副本（bundle → scp → fetch + 硬重置） |
+| `scripts/dev.ps1` / `scripts/dev.cmd` | 日常入口：检查服务器 → 必要时整套拉起 → 建隧道 → 打开浏览器 |
+| `scripts/tunnel.ps1` / `scripts/tunnel.cmd` | 只建隧道（前台），支持换本地端口 |
+| `scripts/sync-to-server.ps1` / `scripts/sync.cmd` | 已提交代码打包同步到服务器副本（bundle → scp → fetch + 硬重置） |
 | `scripts/remote/dev_up.sh` | 拉起私有 PostgreSQL 与 tmux 三窗口 |
 | `scripts/remote/dev_down.sh` | 停 tmux 会话，可选 `--with-db` |
 | `scripts/remote/dev_status.sh` | 端口、数据库、healthz、Vite、版本自检 |
@@ -64,8 +64,8 @@
 
 | 项 | 说明 |
 | --- | --- |
-| 进程保活 | tmux 抗断 SSH、抗关闭本地电脑，但**不随服务器重启恢复**；重启后执行 `dev.ps1` 或 `dev_up.sh` |
-| 代码同步 | 服务器跑自己的克隆副本；本地改动必须先 commit 再 `sync-to-server.ps1`，未提交内容不会同步 |
+| 进程保活 | tmux 抗断 SSH、抗关闭本地电脑，但**不随服务器重启恢复**；重启后执行 `dev.cmd` 或 `dev_up.sh` |
+| 代码同步 | 服务器跑自己的克隆副本；本地改动必须先 commit 再 `sync.cmd`，未提交内容不会同步 |
 | 依赖不可复用 | Windows 的 `node_modules`（含 rollup win32 二进制）与 `backend/.venv` 不能拷到 Linux，已在服务器重新安装 |
 | 测试账号 | `2150001@tongji.edu.cn`（管理员）、`2150002@tongji.edu.cn`（学生）由 `/auth/dev-login` 创建后初始化密码，**未经邮箱验证**，仅用于联调 |
 | 发信额度 | 单邮箱每日 10 次、单 IP 每小时 10 次、全局每日 100 次；同邮箱 60 秒冷却，验证码 5 分钟有效 |
@@ -84,3 +84,21 @@ rm -rf ~/pgdata ~/projects/jimeet                            # 删除私有数�
 ```
 
 本地删除 `docs/`、`scripts/` 相关文件并回退对应提交即可；服务器上未改动任何系统级配置、防火墙或其他用户的部署。
+
+## 2026-12-09 补充：执行策略拦截与 `.cmd` 包装器
+
+代码几轮更新后，直接运行 `.\scripts\sync-to-server.ps1` 报错：
+
+```
+无法加载文件 D:\code\jimeet\jiyu\scripts\sync-to-server.ps1。文件未进行数字签名。
+无法在当前系统上运行此脚本。
+```
+
+原因有两个条件同时成立：本机执行策略为 `RemoteSigned`（`Get-ExecutionPolicy -List` 中 `LocalMachine` 为该值、其余 Scope 未设置），且仓库内文件普遍带 Zone.Identifier（“来自 Internet”标记，实测 347 个文件中 346 个带标记）。`RemoteSigned` 对带该标记的未签名脚本一律拒绝。
+
+处理方式（不修改系统策略，不需要管理员权限）：
+
+1. 一次性去掉标记：`Get-ChildItem scripts -Recurse -Filter *.ps1 | Unblock-File`；
+2. 新增三个 `.cmd` 薄包装器 `scripts/dev.cmd`、`scripts/sync.cmd`、`scripts/tunnel.cmd`，内部用 `-NoProfile -ExecutionPolicy Bypass -File` 调起同名 `.ps1` 并透传参数，因此重新下载/重新克隆后仍可直接使用。`.cmd` 与 `.ps1` 逻辑只有一份，包装器不含业务代码。
+
+同时把 README 4.5、`docs/remote-dev.md` 的命令示例统一改为 `.cmd`，排错表新增“未进行数字签名 / 在此系统上禁止运行脚本”一行；`sync-to-server.ps1` 增加迁移自检，检测到待执行迁移时自动 `migrate`（本次头像功能 `accounts.0008` 即由此应用）。验证：`scripts\sync.cmd` 成功把 `main`（含头像功能与 `accounts.0008` 迁移）同步到服务器，`dev.cmd` 在备用端口跑通。

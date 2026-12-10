@@ -8,6 +8,7 @@ import { useChatUnread } from '@/features/useChatUnread';
 import { useUnreadCount } from '@/features/useNotifications';
 import { usePendingSubmissionCount } from '@/features/useSubmissionReview';
 import { CancelAccountDialog } from '@/components/account/CancelAccountDialog';
+import { Avatar } from '@/components/account/Avatar';
 import { Logo } from './Logo';
 import { NotificationBell } from './NotificationBell';
 
@@ -58,9 +59,9 @@ export function AppHeader() {
                   {item.to === '/messages' && chatUnread > 0 && (
                     <span
                       aria-label={`${chatUnread} 条未读消息`}
-                      className="absolute -right-2.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white"
+                      className="ml-1 inline-flex h-2 w-2 shrink-0 items-center justify-center rounded-full bg-danger align-text-top text-[10px] font-semibold leading-none text-white sm:h-4 sm:min-w-4 sm:px-1 sm:ring-2 sm:ring-white"
                     >
-                      {chatUnread > 99 ? '99+' : chatUnread}
+                      <span className="hidden sm:inline">{chatUnread > 99 ? '99+' : chatUnread}</span>
                     </span>
                   )}
                   {isActive && (
@@ -94,9 +95,7 @@ export function AppHeader() {
                 aria-expanded={menuOpen}
                 aria-label="账号菜单"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
-                  {user.name.slice(0, 1)}
-                </span>
+                <Avatar uid={user.id} name={user.name} avatar={user.avatar} size="sm" />
                 <span className="hidden max-w-[7rem] truncate text-sm font-medium text-ink sm:block">
                   {user.name}
                 </span>

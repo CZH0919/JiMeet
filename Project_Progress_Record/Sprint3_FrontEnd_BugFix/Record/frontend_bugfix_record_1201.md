@@ -138,3 +138,7 @@ git status --ignored --short      # 确认 .tmp/、dist/、node_modules/ 被忽�
 - 本地开发库已应用 `recruitments.0006`、`announcements.0004`、`applications.0005` 三个迁移，迁移前备份为 `.tmp/jimeet_before_1201.dump`。
 - 后端服务（127.0.0.1:8000）与 Vite（127.0.0.1:5173）当前在运行；push 不需要停止，但提交前建议确认 `git status` 只包含预期文件。
 - 建议提交信息：`docs: 整理 12.1 前端修复与个人信息处理告知记录`。
+
+## 8. 后续
+
+2026-12-07 的首页标题、手机端消息红点与头像需求确认见 [12.7 UI 微调记录](frontend_ui_tweak_1207.md)；2026-12-09 后端头像接口更新后的前端适配见 [12.9 头像适配记录](frontend_avatar_upload_record_1209.md)。

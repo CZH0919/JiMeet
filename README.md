@@ -9,7 +9,8 @@
 | --- | --- | --- |
 | 注册 / 登录 / 会话 | 后端 `/auth/register/send-code`、`/auth/register/verify-code`、`/auth/register` 及登录、会话接口 | 三步注册（邮箱 → 验证码 → 设置密码）；已注册邮箱只在验码成功后提示；支持密码或验证码登录，使用 CSRF 和 Session Cookie |
 | 个人资料 | 后端 `GET/PATCH/DELETE /me`、`POST /me/privacy-consent` | 支持昵称修改与隐私确认；账号注销位于右上账号菜单（影响说明 + 二次确认）；注销后申请记录匿名保留，处理中→已撤回、已接受→已失效，名额与满员状态不变；账号菜单与各提示文案可查看完整的《个人信息处理告知》 |
-| 通知公告（首页） | 后端 `/announcements`、`/announcement-submissions`、`/recruitments?announcement_id=` | 首页即公告页，按发布时间倒序分页；普通用户先看投稿规则再投稿，管理员直接发布或领取审核；公告发布后不可编辑；公告详情列出关联招聘 |
+| 用户头像 | 后端 `POST/DELETE /me/avatar`、`GET /avatars/{uid}` | 个人中心上传/替换/删除头像（JPG/PNG/WebP ≤2 MiB）；页头、招聘发布者、对方主页、聊天与申请列表展示；未设置或读取失败时显示昵称首字 |
+| 公告（首页） | 后端 `/announcements`、`/announcement-submissions`、`/recruitments?announcement_id=` | 首页即公告页，按发布时间倒序分页；普通用户先看投稿规则再投稿，管理员直接发布或领取审核；公告发布后不可编辑；公告详情列出关联招聘 |
 | 招聘 | 后端 `/recruitments`、`/me/recruitments`、`/tags` | 类型/标签/状态/关键词筛选，分页；支持发布者补充说明；发布时可选一条已发布公告建立关联，编辑时保留原关联 |
 | 申请与简历 | 后端 `/me/applications`、`/recruitments/{id}/applications`、`/applications/{id}` 等 | 上传 PDF/DOC/DOCX（≤10 MiB）、修改、撤回、确认/暂留/拒绝、下载；已注销申请人的条目显示为「已注销用户」 |
 | 站内通知 | 后端 `/notifications` | 页头小喇叭 + 右侧通知面板；首屏最多 100 条、可继续加载，覆盖投稿审核、公告删除、招聘与申请及注销事件 |
@@ -88,20 +89,24 @@ cd backend && python manage.py check   # Django 系统检查
 除本地模式外，本项目还支持“服务器跑服务、本地浏览器经 SSH 隧道访问”的开发方式：代码、Django、Vite、PostgreSQL 全部在同一台 Linux 主机，本地只开一条 `ssh -L 5173:127.0.0.1:5173` 隧道。这种方式不依赖本机的 Node/Python/PostgreSQL，数据库改动直接落在服务器上；隧道走页面同端口，HMR 也一并覆盖。
 
 ```powershell
-./scripts/dev.ps1                 # 一条命令：检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
-./scripts/tunnel.ps1              # 只想建隧道（服务已确认在跑）时用
-./scripts/sync-to-server.ps1      # 本地 commit 之后，把代码同步到服务器副本
+.\scripts\dev.cmd                 # 一条命令：检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
+.\scripts\sync.cmd                # 本地 commit 之后，把代码同步到服务器副本
+.\scripts\tunnel.cmd              # 只想建隧道（服务已确认在跑）时用
 ```
+
+`.cmd` 只是薄包装，真正的逻辑在同名 `.ps1` 里：它们用 `-ExecutionPolicy Bypass` 调起 PowerShell，因此即使脚本没签名、或文件带“来自 Internet”标记也能直接跑。如果本机 PowerShell 执行策略允许，`.\scripts\dev.ps1` 同样可用。
 
 | 脚本 | 作用 |
 | --- | --- |
-| `scripts/dev.ps1` | 日常入口。检查服务器端口与健康检查，缺进程就整套拉起，然后建隧道并打开浏览器；`-Port 5174` 换本地端口 |
-| `scripts/tunnel.ps1` | 只建隧道，前台运行，`Ctrl+C` 断开（服务器服务不受影响） |
-| `scripts/sync-to-server.ps1` | `git bundle` → scp → 服务器 `fetch` + 硬重置；前端由 Vite 热更新，后端由 `runserver` 自动 reload |
+| `scripts/dev.cmd` / `dev.ps1` | 日常入口。检查服务器端口与健康检查，缺进程就整套拉起，然后建隧道并打开浏览器；`-Port 5174` 换本地端口 |
+| `scripts/sync.cmd` / `sync-to-server.ps1` | `git bundle` → scp → 服务器 `fetch` + 硬重置；检测到待执行迁移会自动 `migrate`；前端由 Vite 热更新，后端由 `runserver` 自动 reload |
+| `scripts/tunnel.cmd` / `tunnel.ps1` | 只建隧道，前台运行，`Ctrl+C` 断开（服务器服务不受影响） |
 | `scripts/remote/dev_up.sh` / `dev_down.sh` / `dev_status.sh` | 服务器侧整套启停与自检（tmux 会话 `jimeet`，窗口 `api` / `web` / `shell`） |
 | `scripts/remote/set_smtp.sh` | 交互式写入发信账号（输入不回显），写完自动重启并跑 `check_registration_mail` |
 
-注意两点：**服务器运行的是它自己的仓库副本**，本地改完必须 commit 并同步才会生效；**tmux 进程扛得住断 SSH，扛不住服务器重启**，重启后用 `dev.ps1` 拉起即可。
+> 直接运行 `.ps1` 报「未进行数字签名 / 在此系统上禁止运行脚本」时，不用改系统策略，改用 `.cmd` 即可；或一次性执行 `Get-ChildItem scripts -Recurse -Filter *.ps1 | Unblock-File` 去掉网络来源标记。
+
+注意两点：**服务器运行的是它自己的仓库副本**，本地改完必须 commit 并同步才会生效；**tmux 进程扛得住断 SSH，扛不住服务器重启**，重启后用 `dev.cmd` 拉起即可。
 
 验证码发信凭据只存在服务器的 `backend/.env`（`.gitignore`、0600），不写前端、不进仓库、不经他人转交。完整说明（架构图、端口、账号、两种改代码方式、排错表、安全边界）见[远程开发手册](docs/remote-dev.md)，本次环境搭建与验证过程见[远程开发环境记录](Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)。
 
@@ -145,7 +150,7 @@ src/
 │  ├─ ui/                     Button、Field、Modal、ConfirmDialog、StatusBadge、Pagination、Feedback、ToastHost
 │  ├─ job/                    JobCard、JobTypeTag、QuotaProgress
 │  ├─ announcement/           PublishAnnouncementButton（投稿规则弹窗）
-│  ├─ account/                CancelAccountDialog（注销确认）、PrivacyNotice（个人信息处理告知弹窗与入口）
+│  ├─ account/                CancelAccountDialog（注销确认）、PrivacyNotice（个人信息处理告知弹窗与入口）、Avatar / AvatarDialog（头像展示与设置）
 │  ├─ application/            ApplyDialog、EditApplicationDialog、FileUploader、ResumePreview
 │  └─ guards.tsx              路由守卫（RequireAuth / RequireAdmin）
 ├─ content/                   静态长文本（privacyNotice.ts：个人信息处理告知唯一正文）
@@ -188,14 +193,16 @@ src/
 | 公告编辑 | 后端对公告 PATCH 返回 405，前端已移除编辑入口；已发布公告需删除后重新发布 |
 | 招聘关联公告 | 关联只能在发布招聘时选择，编辑时保留原关联、不可修改；公告删除后招聘仍可独立查看，关联入口消失 |
 | 已注销用户 | 申请记录在留存期内保留；发布者看到「已注销用户」，无法查看原身份、说明与简历，已占名额与满员状态不变 |
+| 用户头像 | 后端已提供头像上传/删除与鉴权读取；当前支持 JPG/PNG/WebP、≤2 MiB。未上传时显示昵称首字；头像仅登录用户可读 |
+| 头像注销清理 | 当前后端注销流程未显式清理 `avatar_file` 等字段与文件；前端注销后头像随 `uid` 置空不再展示。建议后端在注销事务中补齐清理，详见 12.9 记录 |
 | 个人信息处理告知 | 当前文本依据 SRS 3.1 的收集、可见范围、180 天申请留存、6 个月聊天留存、注销与审计规则整理，属于产品初稿；如学校发布正式模板，替换 `src/content/privacyNotice.ts` 即可，无需改页面 |
 | 通知历史 | 面板首屏最多 100 条，可继续加载；未读数以 `/notifications/unread-count` 为准，不受面板已加载条数限制 |
 | 邮件通知 | 业务通知使用站内渠道。`email_notify_enabled` 为兼容字段，不控制注册验证码 |
 | 学校 SSO | 两个 SSO 入口返回 501；正式注册通过同济邮箱验证码验证归属 |
 | 公告关键词搜索 | 后端 `/announcements` 未提供 `q` 参数，前端只做分页 |
 | 聊天留存 | 消息按服务端六个月规则清理；前端不缓存历史，刷新后以接口为准 |
-| 远程开发进程 | 服务器服务跑在 tmux 里，断 SSH、关本地电脑都不影响；服务器重启或进程崩溃后需用 `scripts/dev.ps1`（或 `scripts/remote/dev_up.sh`）重新拉起 |
-| 远程代码同步 | 服务器跑自己的仓库副本，本地提交后须执行 `scripts/sync-to-server.ps1` 才生效；未提交的改动不会被同步 |
+| 远程开发进程 | 服务器服务跑在 tmux 里，断 SSH、关本地电脑都不影响；服务器重启或进程崩溃后需用 `scripts/dev.cmd`（或 `scripts/remote/dev_up.sh`）重新拉起 |
+| 远程代码同步 | 服务器跑自己的仓库副本，本地提交后须执行 `scripts/sync.cmd` 才生效；未提交的改动不会被同步 |
 | 远程开发发信 | 验证码邮件依赖服务器 `backend/.env` 中的 DirectMail 凭据（仅账号持有人本人填写）；未配置时注册发码返回 503，已有账号密码登录不受影响 |
 
 ## 8. 交付记录
@@ -205,6 +212,9 @@ src/
 - Sprint 2 前端适配与验收记录：[`Project_Progress_Record/Sprint2_FrontEnd/Record/frontend_sprint2_delivery.md`](Project_Progress_Record/Sprint2_FrontEnd/Record/frontend_sprint2_delivery.md)
 - Sprint 3 前端适配与交付记录：[`Project_Progress_Record/Sprint3_FrontEnd/Record/frontend_sprint3_delivery.md`](Project_Progress_Record/Sprint3_FrontEnd/Record/frontend_sprint3_delivery.md)
 - 12.1 测试反馈前端修复记录：[`Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md`](Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_bugfix_record_1201.md)
+- 12.7 UI 微调记录：[`Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_ui_tweak_1207.md`](Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_ui_tweak_1207.md)
+- 12.9 头像上传适配记录：[`Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_avatar_upload_record_1209.md`](Project_Progress_Record/Sprint3_FrontEnd_BugFix/Record/frontend_avatar_upload_record_1209.md)
+- 后端头像接口需求与交付：[`Project_Progress_Record/Sprint3_User_Avatar_Upload/`](Project_Progress_Record/Sprint3_User_Avatar_Upload/)
 - 前端文案规范：[`docs/ui-copy-guide.md`](docs/ui-copy-guide.md)
 - 后端交付说明：[Sprint 3 最终交付](Project_Progress_Record/Sprint3_BackEnd/Record/stage_06_delivery.md)
 - 需求文档：[软件需求规格说明 3.1](file/tasks/软件需求规格说明3.1.md)

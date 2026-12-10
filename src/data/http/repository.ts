@@ -161,6 +161,16 @@ export function createHttpRepository(): HttpRepositories {
         const data = await http.post<Record<string, unknown>>('/me/privacy-consent');
         return mapUser(data);
       },
+      async uploadAvatar(file: File): Promise<User> {
+        const form = new FormData();
+        form.append('avatar', file);
+        const data = await http.postForm<Record<string, unknown>>('/me/avatar', form);
+        return mapUser(data);
+      },
+      async removeAvatar(): Promise<User> {
+        const data = await http.del<Record<string, unknown>>('/me/avatar');
+        return mapUser(data);
+      },
       async cancelAccount(): Promise<void> {
         try {
           await http.del('/me', { confirm: true });

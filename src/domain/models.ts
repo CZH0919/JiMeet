@@ -5,6 +5,17 @@
 
 export type UserRole = 'student' | 'teacher';
 
+/** 头像元数据：未上传时为 null，默认头像由前端渲染 */
+export type AvatarType = 'jpeg' | 'png' | 'webp';
+
+export interface AvatarInfo {
+  type: AvatarType;
+  /** 字节数，后端上限 2 MiB */
+  size: number;
+  /** 最近上传/替换时间（ISO 8601） */
+  updatedAt: string;
+}
+
 /** 公共用户：后端只暴露 uid / nickname / role，不含姓名、邮箱 */
 export interface PublicUser {
   id: string; // 32 位十六进制 uid；已注销用户为 ''
@@ -25,6 +36,8 @@ export interface User {
   isAdmin: boolean;
   email?: string;
   privacyConsented: boolean;
+  /** 头像元数据；null 表示未上传，使用默认头像 */
+  avatar: AvatarInfo | null;
   /** 兼容字段：不代表可用邮件功能，前端不作为开关展示 */
   emailNotifyEnabled: boolean;
 }

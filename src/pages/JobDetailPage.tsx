@@ -30,6 +30,7 @@ import { ErrorState, PageLoader } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { ApplyDialog } from '@/components/application/ApplyDialog';
+import { Avatar } from '@/components/account/Avatar';
 import { toast } from '@/stores/toast';
 
 export function JobDetailPage() {
@@ -213,9 +214,7 @@ export function JobDetailPage() {
         <aside className="flex flex-col gap-4">
           <div className="panel px-5 py-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
-                {job.publisher.name.slice(0, 1)}
-              </span>
+              <Avatar uid={job.publisher.id || null} name={job.publisher.name} size="md" />
               <div className="min-w-0">
                 {job.publisher.id ? (
                   <Link

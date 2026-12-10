@@ -46,7 +46,9 @@ export interface RegisterInput {
 export type FieldErrors<T> = Partial<Record<keyof T | 'form', string>>;
 
 const ACCEPTED_EXT = ['.pdf', '.doc', '.docx'];
+const AVATAR_ACCEPTED_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MiB
+export const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MiB
 export const MAX_DEADLINE_AHEAD_MS = 365 * 24 * 60 * 60 * 1000; // 截止时间不得晚于当前时间一年
 
 export const LIMITS = {
@@ -88,6 +90,14 @@ export function validateResumeFile(file: File): string | null {
   if (!ACCEPTED_EXT.includes(extOf(file.name))) return '仅支持 PDF / DOC / DOCX 格式';
   if (file.size === 0) return '文件不能为空';
   if (file.size > MAX_FILE_SIZE) return '文件不得超过 10 MB';
+  return null;
+}
+
+/** 头像文件：仅 JPG / PNG / WebP，非空且不超过 2 MiB；服务端还会校验文件特征 */
+export function validateAvatarFile(file: File): string | null {
+  if (!AVATAR_ACCEPTED_EXT.includes(extOf(file.name))) return '头像仅支持 JPG / PNG / WebP 格式';
+  if (file.size === 0) return '头像文件不能为空';
+  if (file.size > MAX_AVATAR_SIZE) return '头像不得超过 2 MB';
   return null;
 }
 

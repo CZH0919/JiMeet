@@ -4,6 +4,8 @@ import type {
   AnnouncementTimeKind,
   Application,
   ApplicationStatus,
+  AvatarInfo,
+  AvatarType,
   ClaimedSubmission,
   Conversation,
   Job,
@@ -83,6 +85,24 @@ function mapTimeKind(v: unknown): AnnouncementTimeKind {
   return v === 'event' ? 'event' : 'deadline';
 }
 
+function mapAvatarType(v: unknown): AvatarType | null {
+  if (v === 'jpeg' || v === 'png' || v === 'webp') return v;
+  return null;
+}
+
+/** 本人资料里的 avatar 元数据；未上传或字段不完整时按默认头像处理 */
+export function mapAvatar(v: unknown): AvatarInfo | null {
+  const raw = v as Json | null | undefined;
+  if (!raw) return null;
+  const type = mapAvatarType(raw.type);
+  if (!type) return null;
+  return {
+    type,
+    size: Number(raw.size ?? 0),
+    updatedAt: str(raw.updated_at),
+  };
+}
+
 function mapTags(v: unknown): Tag[] {
   if (!Array.isArray(v)) return [];
   return v.map((t) => ({ id: Number((t as Json)?.id ?? 0), name: str((t as Json)?.name) }));
@@ -106,6 +126,7 @@ export function mapUser(raw: Json): User {
     isAdmin: raw.is_admin === true,
     email: raw.email == null ? undefined : str(raw.email),
     privacyConsented: raw.privacy_consented === true,
+    avatar: mapAvatar(raw.avatar),
     emailNotifyEnabled: raw.email_notify_enabled === true,
   };
 }

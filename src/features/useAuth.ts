@@ -88,6 +88,23 @@ export function useAuth() {
     return u;
   }, [setUser]);
 
+  const uploadAvatar = useCallback(
+    async (file: File) => {
+      const u = await repo.auth.uploadAvatar(file);
+      setUser(u);
+      toast.success('头像已更新');
+      return u;
+    },
+    [setUser],
+  );
+
+  const removeAvatar = useCallback(async () => {
+    const u = await repo.auth.removeAvatar();
+    setUser(u);
+    toast.success('已恢复默认头像');
+    return u;
+  }, [setUser]);
+
   return {
     user,
     ready,
@@ -97,5 +114,7 @@ export function useAuth() {
     cancelAccount,
     updateNickname,
     consentPrivacy,
+    uploadAvatar,
+    removeAvatar,
   };
 }
