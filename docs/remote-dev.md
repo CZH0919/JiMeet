@@ -3,13 +3,15 @@
 本文对应“组员建议”的落地方案：**代码、Django、Vite、PostgreSQL 全部跑在 Linux 服务器上，本地只保留浏览器和一条 SSH 隧道**。
 配置已搭建并验证完成（2026-12-05），日常直接按下面三行使用；完整背景见第 2 节，验证过程见[远程开发环境记录](../Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)。
 
+> 约定：本文的「本地」一律指 **Windows 客户端**（只跑浏览器与隧道），「服务器」指 Ubuntu 22.04（跑代码、Django、Vite、PostgreSQL）。两侧命令分别写在 `powershell` / `bash` 代码块里，不要混用；本地路径以你自己的克隆目录为准。
+
 ```powershell
-cd D:\code\jimeet\jiyu
+# 在本地仓库根目录执行
 .\scripts\dev.cmd                 # 检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
 # 改了本地代码后：git commit，然后 .\scripts\sync.cmd
 ```
 
-> 用 `.cmd` 而不是 `.ps1` 的原因：本机 PowerShell 处于 `RemoteSigned` 且仓库文件带“来自 Internet”标记时，未签名的 `.ps1` 会被拦下；`.cmd` 用 `-ExecutionPolicy Bypass` 调起同名脚本，无需改系统策略。
+> 用 `.cmd` 而不是 `.ps1` 的原因：部分 Windows 客户端的 PowerShell 处于 `RemoteSigned`，且仓库文件带「来自 Internet」标记时，未签名的 `.ps1` 会被拦下；`.cmd` 用 `-ExecutionPolicy Bypass` 调起同名脚本，无需改系统策略。这是**本地客户端**的兼容手段，服务器侧仍全部用 `bash` 调用 `scripts/remote/*.sh`，与 `.cmd` 无关。
 
 ---
 
@@ -39,7 +41,7 @@ cd D:\code\jimeet\jiyu
 
 | 项 | 本地开发 | 现在的远程开发 |
 | --- | --- | --- |
-| 代码运行位置 | `D:\code\jimeet\jiyu` | `~/projects/jimeet`（服务器） |
+| 代码运行位置 | 你本机的克隆目录（Windows 如 `D:\code\jimeet`，Linux/macOS 如 `~/code/jimeet`） | `~/projects/jimeet`（服务器） |
 | 数据库 | 本地 PostgreSQL 5432 | 服务器私有 PostgreSQL 55432 |
 | 依赖 | Windows 的 `node_modules` / `backend/.venv` | Linux 上重新安装（平台二进制不同，不能拷） |
 | 浏览器地址 | 127.0.0.1:5173 | 127.0.0.1:5173（经隧道，内容来自服务器） |

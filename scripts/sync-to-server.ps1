@@ -1,7 +1,7 @@
 # 把本地改动同步到服务器上的仓库副本（服务器只用于运行，不做提交）。
 # 顶层做法：本地 git 打包 -> scp -> 服务器 fetch + 硬重置到该提交。
 # 前置条件：本地改动已经 commit（脚本会提示未提交文件）。
-# 用法：./scripts/sync-to-server.ps1
+# 用法：.\scripts\sync-to-server.ps1
 param(
     [string]$HostAlias = 'jiyu',
     [string]$Branch = 'main'

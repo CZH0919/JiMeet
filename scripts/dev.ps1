@@ -1,7 +1,7 @@
 # 一条命令进入开发状态：确认服务器在跑 -> 本地建隧道 -> 打开浏览器。
-# 用法：./scripts/dev.ps1              （默认 5173）
-#       ./scripts/dev.ps1 -Port 5174    （本机 5173 被占用时换端口）
-#       ./scripts/dev.ps1 -NoBrowser    （只建隧道）
+# 用法：.\scripts\dev.ps1              （默认 5173）
+#       .\scripts\dev.ps1 -Port 5174    （本机 5173 被占用时换端口）
+#       .\scripts\dev.ps1 -NoBrowser    （只建隧道）
 # 运行期间本窗口就是隧道，按 Ctrl+C 结束（服务器上的服务不受影响）。
 param(
     [int]$Port = 5173,
@@ -47,7 +47,7 @@ function Test-LocalPort {
 
 Write-Host "[2/3] 检查本地 $Port 端口 ..." -ForegroundColor Cyan
 if (Test-LocalPort $Port) {
-    throw "本地 $Port 已被占用（多半是你自己的 npm run dev）。先关掉它，或改用 ./scripts/dev.ps1 -Port 5174"
+    throw "本地 $Port 已被占用（多半是你自己的 npm run dev）。先关掉它，或改用 .\scripts\dev.cmd -Port 5174"
 }
 
 Write-Host "[3/3] 建立隧道并打开 $url ..." -ForegroundColor Cyan
@@ -73,7 +73,7 @@ try {
     Write-Host ""
     Write-Host "就绪：$url （本窗口保持开启，Ctrl+C 断开隧道）" -ForegroundColor Green
     Write-Host "改了本地代码要先同步，否则服务器跑的是旧代码：" -ForegroundColor Yellow
-    Write-Host "  git add -A; git commit -m '...'; ./scripts/sync-to-server.ps1"
+    Write-Host "  git add -A; git commit -m '...'; .\scripts\sync.cmd"
     Write-Host "测试账号：2150001@tongji.edu.cn / 2150002@tongji.edu.cn（密码 Jimeet#Dev2026）"
     while ($true) {
         Start-Sleep -Seconds 5

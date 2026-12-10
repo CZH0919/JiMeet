@@ -104,9 +104,10 @@ cd backend && python manage.py check   # Django 系统检查
 | `scripts/remote/dev_up.sh` / `dev_down.sh` / `dev_status.sh` | 服务器侧整套启停与自检（tmux 会话 `jimeet`，窗口 `api` / `web` / `shell`） |
 | `scripts/remote/set_smtp.sh` | 交互式写入发信账号（输入不回显），写完自动重启并跑 `check_registration_mail` |
 
+> 上面的命令是**本地 Windows 客户端**使用的；服务器侧命令（`scripts/remote/*.sh`）一律用 `bash`，两者不要混用。
 > 直接运行 `.ps1` 报「未进行数字签名 / 在此系统上禁止运行脚本」时，不用改系统策略，改用 `.cmd` 即可；或一次性执行 `Get-ChildItem scripts -Recurse -Filter *.ps1 | Unblock-File` 去掉网络来源标记。
 
-注意两点：**服务器运行的是它自己的仓库副本**，本地改完必须 commit 并同步才会生效；**tmux 进程扛得住断 SSH，扛不住服务器重启**，重启后用 `dev.cmd` 拉起即可。
+注意两点：**服务器运行的是它自己的仓库副本**，本地改完必须 commit 并同步才会生效；**tmux 进程扛得住断 SSH，扛不住服务器重启**，重启后用 `.\scripts\dev.cmd` 拉起即可。
 
 验证码发信凭据只存在服务器的 `backend/.env`（`.gitignore`、0600），不写前端、不进仓库、不经他人转交。完整说明（架构图、端口、账号、两种改代码方式、排错表、安全边界）见[远程开发手册](docs/remote-dev.md)，本次环境搭建与验证过程见[远程开发环境记录](Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)。
 

@@ -94,6 +94,8 @@ rm -rf ~/pgdata ~/projects/jimeet                            # 删除私有数�
 无法在当前系统上运行此脚本。
 ```
 
+> 报错里的路径是当时这台 Windows 客户端的克隆位置，换机器就会不同；本节只描述**本地客户端**，服务器侧不受影响。
+
 原因有两个条件同时成立：本机执行策略为 `RemoteSigned`（`Get-ExecutionPolicy -List` 中 `LocalMachine` 为该值、其余 Scope 未设置），且仓库内文件普遍带 Zone.Identifier（“来自 Internet”标记，实测 347 个文件中 346 个带标记）。`RemoteSigned` 对带该标记的未签名脚本一律拒绝。
 
 处理方式（不修改系统策略，不需要管理员权限）：
