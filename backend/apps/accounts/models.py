@@ -145,6 +145,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     email_notify_enabled = models.BooleanField("邮件通知", default=True, db_default=True)
     privacy_consented_at = models.DateTimeField("隐私告知确认时间", null=True, blank=True)
+    avatar_file = models.CharField("头像路径", max_length=255, null=True, blank=True)
+    avatar_type = models.CharField("头像格式", max_length=8, null=True, blank=True)
+    avatar_size = models.PositiveIntegerField("头像大小", null=True, blank=True)
+    avatar_updated_at = models.DateTimeField("头像上传时间", null=True, blank=True)
     # 仅供 Django Admin 使用，业务权限一律看 is_admin。
     is_staff = models.BooleanField("可登录 Django Admin", default=False, db_default=False)
     created_at = models.DateTimeField("创建时间", db_default=Now())
@@ -169,6 +173,21 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.CheckConstraint(
                 condition=~Q(password="") | Q(sso_subject__isnull=False),
                 name="user_login_method_chk",
+            ),
+            models.CheckConstraint(
+                condition=Q(avatar_type__isnull=True) | Q(avatar_type__in=["jpeg", "png", "webp"]),
+                name="user_avatar_type_chk",
+            ),
+            models.CheckConstraint(
+                condition=Q(avatar_size__isnull=True) | Q(avatar_size__lte=2097152),
+                name="user_avatar_size_chk",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(avatar_file__isnull=True, avatar_type__isnull=True, avatar_size__isnull=True)
+                    | Q(avatar_file__isnull=False, avatar_type__isnull=False, avatar_size__isnull=False)
+                ),
+                name="user_avatar_fields_consistency_chk",
             ),
         ]
 
