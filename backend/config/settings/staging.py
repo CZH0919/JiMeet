@@ -4,6 +4,8 @@ from .base import *  # noqa: F401,F403
 from .base import _env_bool, _env_list
 
 DEBUG = False
+# Keep avatars in the staging service's persistent writable private directory.
+AVATAR_FILE_ROOT = PRIVATE_FILE_ROOT / "avatar-storage"
 MIDDLEWARE = ['apps.core.staging_middleware.StagingSessionStatusMiddleware', *MIDDLEWARE]
 STAGING_LOGIN_ENABLED = True
 ALLOW_DEV_LOGIN = True
