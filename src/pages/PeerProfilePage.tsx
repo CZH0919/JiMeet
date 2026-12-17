@@ -5,6 +5,7 @@ import { repo } from '@/data';
 import { useAsync } from '@/features/useAsync';
 import { ROLE_LABEL } from '@/domain/labels';
 import { Button } from '@/components/ui/Button';
+import { Avatar } from '@/components/account/Avatar';
 import { ErrorState, InfoBanner, PageLoader } from '@/components/ui/Feedback';
 import { toast } from '@/stores/toast';
 
@@ -65,9 +66,12 @@ export function PeerProfilePage() {
       </button>
 
       <section className="panel flex flex-col gap-5 px-6 py-7 sm:flex-row sm:items-center sm:px-8">
-        <span className="mx-auto flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary sm:mx-0">
-          {peer.nickname.slice(0, 1) || '?'}
-        </span>
+        <Avatar
+          uid={peer.uid}
+          name={peer.nickname}
+          size="xl"
+          className="mx-auto sm:mx-0"
+        />
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <h1 className="truncate text-xl font-bold text-ink">{peer.nickname}</h1>
           <p className="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-ink2 sm:justify-start">

@@ -10,6 +10,7 @@ import { formatDateTime, formatRelative } from '@/domain/format';
 import { APPLICATION_STATUS_LABEL, ROLE_LABEL } from '@/domain/labels';
 import { ApplicationStatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
+import { Avatar } from '@/components/account/Avatar';
 import { EmptyState, ErrorState, InfoBanner, PageLoader } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { ResumePreview } from '@/components/application/ResumePreview';
@@ -288,6 +289,7 @@ function ApplicationRow({ app, onOpen }: { app: Application; onOpen: () => void 
     <div className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
+          <Avatar uid={app.applicant.id || null} name={app.applicant.name} size="xs" />
           {app.applicant.id ? (
             <Link
               to={`/users/${app.applicant.id}?application_id=${app.id}`}

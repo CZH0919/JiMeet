@@ -3,11 +3,15 @@
 本文对应“组员建议”的落地方案：**代码、Django、Vite、PostgreSQL 全部跑在 Linux 服务器上，本地只保留浏览器和一条 SSH 隧道**。
 配置已搭建并验证完成（2026-12-05），日常直接按下面三行使用；完整背景见第 2 节，验证过程见[远程开发环境记录](../Project_Progress_Record/DevEnv/Record/remote_dev_environment.md)。
 
+> 约定：本文的「本地」一律指 **Windows 客户端**（只跑浏览器与隧道），「服务器」指 Ubuntu 22.04（跑代码、Django、Vite、PostgreSQL）。两侧命令分别写在 `powershell` / `bash` 代码块里，不要混用；本地路径以你自己的克隆目录为准。
+
 ```powershell
-cd D:\code\jimeet\jiyu
-./scripts/dev.ps1                 # 检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
-# 改了本地代码后：git commit，然后 ./scripts/sync-to-server.ps1
+# 在本地仓库根目录执行
+.\scripts\dev.cmd                 # 检查服务器 → 必要时拉起 → 建隧道 → 打开 http://127.0.0.1:5173
+# 改了本地代码后：git commit，然后 .\scripts\sync.cmd
 ```
+
+> 用 `.cmd` 而不是 `.ps1` 的原因：部分 Windows 客户端的 PowerShell 处于 `RemoteSigned`，且仓库文件带「来自 Internet」标记时，未签名的 `.ps1` 会被拦下；`.cmd` 用 `-ExecutionPolicy Bypass` 调起同名脚本，无需改系统策略。这是**本地客户端**的兼容手段，服务器侧仍全部用 `bash` 调用 `scripts/remote/*.sh`，与 `.cmd` 无关。
 
 ---
 
@@ -37,7 +41,7 @@ cd D:\code\jimeet\jiyu
 
 | 项 | 本地开发 | 现在的远程开发 |
 | --- | --- | --- |
-| 代码运行位置 | `D:\code\jimeet\jiyu` | `~/projects/jimeet`（服务器） |
+| 代码运行位置 | 你本机的克隆目录（Windows 如 `D:\code\jimeet`，Linux/macOS 如 `~/code/jimeet`） | `~/projects/jimeet`（服务器） |
 | 数据库 | 本地 PostgreSQL 5432 | 服务器私有 PostgreSQL 55432 |
 | 依赖 | Windows 的 `node_modules` / `backend/.venv` | Linux 上重新安装（平台二进制不同，不能拷） |
 | 浏览器地址 | 127.0.0.1:5173 | 127.0.0.1:5173（经隧道，内容来自服务器） |
@@ -60,7 +64,7 @@ cd D:\code\jimeet\jiyu
 | 进程管理 | tmux 会话 `jimeet`，窗口 `api` / `web` / `shell` |
 | 迁移 | 已执行 `migrate` 与 `seed_tags`（19 个标签） |
 | 发信 | `backend/.env` 的 DirectMail 三项已由账号持有人填入，`check_registration_mail` 认证通过（0 次投递，尚未实际发信） |
-| 启动脚本 | `scripts/dev.ps1`、`scripts/tunnel.ps1`、`scripts/sync-to-server.ps1`、`scripts/remote/*.sh`，见第 8 节 |
+| 启动脚本 | `scripts/dev.cmd`(`.ps1`)、`scripts/sync.cmd`、`scripts/tunnel.cmd`、`scripts/remote/*.sh`，见第 8 节 |
 | 测试账号 | 见第 3.3 节 |
 
 **为什么另起一个 55432 的库，而不用机器上已有的 5432**：
@@ -78,15 +82,15 @@ cd D:\code\jimeet\jiyu
 在本地仓库根目录，一条命令搞定：
 
 ```powershell
-./scripts/dev.ps1
+.\scripts\dev.cmd
 ```
 
 它依次做三件事：检查服务器上 Django(8000)/Vite(5173) 是否正常 → 不在就整套拉起（约 5 秒）→ 建立隧道、健康检查通过后自动打开浏览器。
 运行期间**这个终端窗口就是隧道**，`Ctrl+C` 只断开隧道，服务器上的服务继续运行。
 
-只想手动建隧道时用 `./scripts/tunnel.ps1`（前台运行，参数同上）。
+只想手动建隧道时用 `.\scripts\tunnel.cmd`（前台运行，参数同上）。脚本逻辑都在同名 `.ps1` 里，`.cmd` 只负责绕过执行策略；若你的 PowerShell 允许执行脚本，`.\scripts\dev.ps1` 效果完全一致。
 
-> 本地 5173 被占用（常见于还开着 `npm run dev`）时，`dev.ps1` 会直接报错提醒；关掉本地 dev server，或改用 `./scripts/dev.ps1 -Port 5174` 并访问 5174。
+> 本地 5173 被占用（常见于还开着 `npm run dev`）时，`dev` 会直接报错提醒；关掉本地 dev server，或改用 `.\scripts\dev.cmd -Port 5174` 并访问 5174。
 
 ### 3.2 服务器端服务
 
@@ -176,12 +180,12 @@ bash ~/projects/jimeet/scripts/remote/dev_down.sh && bash ~/projects/jimeet/scri
 git add -A; git commit -m "feat: ..."
 
 # 2. 同步（脚本会提示未提交的文件不会被带走）
-./scripts/sync-to-server.ps1
+.\scripts\sync.cmd
 ```
 
 - 前端改动：Vite 在服务器上监听到文件变化，浏览器自动热更新，**无需重启**。
 - 后端改动：`runserver` 会自己 reload；若没生效，`tmux attach -t jimeet` 到 `api` 窗口 `Ctrl+C` 后重跑上面的启动命令。
-- `migrate`、`seed_tags` 等仍是改完代码后在 `shell` 窗口执行。
+- `sync.cmd` 会检测待执行迁移并自动 `migrate`；`seed_tags` 等一次性命令仍需在服务器的 `shell` 窗口手动执行。
 
 ### 方式 B：直接在服务器上编辑（VS Code Remote-SSH，最省事）
 
@@ -220,10 +224,11 @@ pg_dump -h 127.0.0.1 -p 55432 -U jimeet -Fc jimeet > ~/jimeet-$(date +%F).dump
 
 | 现象 | 原因与处理 |
 | --- | --- |
-| 浏览器打不开 127.0.0.1:5173 | 隧道断了。重开 `./scripts/dev.ps1`（会自动恢复）；确认终端窗口没关 |
-| 页面能开，接口 502/500 | 服务器上 Django 挂了。`./scripts/dev.ps1` 会自动拉起；仍失败则 `ssh jiyu` 后跑 `dev_status.sh`，看 `tmux attach -t jimeet` 的 `api` 窗口 |
-| `dev.ps1` 报“本地 5173 已被占用” | 还开着本地 `npm run dev`，关掉它；或 `./scripts/dev.ps1 -Port 5174` |
-| 改了代码页面没变 | 服务器跑的是自己的克隆副本，先 `git commit` 再 `./scripts/sync-to-server.ps1` |
+| `无法加载文件 … 未进行数字签名` / `在此系统上禁止运行脚本` | PowerShell 执行策略拦截了未签名的 `.ps1`（本机 `RemoteSigned` + 文件带网络标记）。改用 `.\scripts\dev.cmd` / `sync.cmd` / `tunnel.cmd`；或一次性去掉标记：`Get-ChildItem scripts -Recurse -Filter *.ps1 \| Unblock-File` |
+| 浏览器打不开 127.0.0.1:5173 | 隧道断了。重开 `.\scripts\dev.cmd`（会自动恢复）；确认终端窗口没关 |
+| 页面能开，接口 502/500 | 服务器上 Django 挂了。`.\scripts\dev.cmd` 会自动拉起；仍失败则 `ssh jiyu` 后跑 `dev_status.sh`，看 `tmux attach -t jimeet` 的 `api` 窗口 |
+| `dev.ps1` 报“本地 5173 已被占用” | 还开着本地 `npm run dev`，关掉它；或 `.\scripts\dev.cmd -Port 5174` |
+| 改了代码页面没变 | 服务器跑的是自己的克隆副本，先 `git commit` 再 `.\scripts\sync.cmd` |
 | 改了后端仍报旧行为 | `runserver` 偶尔不 reload，`ssh jiyu 'bash ~/projects/jimeet/scripts/remote/dev_down.sh; bash ~/projects/jimeet/scripts/remote/dev_up.sh'` |
 | 热更新不生效 | 确认地址是 `127.0.0.1:5173` 或 `localhost:5173`；浏览器控制台看 `@vite/client` 是否连上 WebSocket |
 | 注册发码 503 | 服务器 `backend/.env` 的 SMTP 未配置或填错，按 3.4 处理；不影响已有账号密码登录 |
@@ -251,9 +256,9 @@ pg_dump -h 127.0.0.1 -p 55432 -U jimeet -Fc jimeet > ~/jimeet-$(date +%F).dump
 
 | 脚本 | 用途 | 常用参数 |
 | --- | --- | --- |
-| `scripts/dev.ps1` | 日常入口：检查服务器 → 必要时拉起 → 建隧道 → 打开浏览器 | `-Port 5174`、`-NoBrowser` |
-| `scripts/tunnel.ps1` | 只建隧道，前台运行 | `-Port`、`-RemotePort`、`-HostAlias` |
-| `scripts/sync-to-server.ps1` | 打包已提交的 `main` → scp → 服务器 `fetch` + 硬重置 | `-Branch`、`-HostAlias` |
+| `scripts/dev.cmd`（调 `dev.ps1`） | 日常入口：检查服务器 → 必要时拉起 → 建隧道 → 打开浏览器 | `-Port 5174`、`-NoBrowser` |
+| `scripts/tunnel.cmd`（调 `tunnel.ps1`） | 只建隧道，前台运行 | `-Port`、`-RemotePort`、`-HostAlias` |
+| `scripts/sync.cmd`（调 `sync-to-server.ps1`） | 打包已提交的 `main` → scp → 服务器 `fetch` + 硬重置 | `-Branch`、`-HostAlias` |
 
 服务器（`~/projects/jimeet/scripts/remote/`，用 `bash` 调用）：
 

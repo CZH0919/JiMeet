@@ -1,6 +1,6 @@
 import type { Conversation, Message, Page, PeerProfile } from '@/domain/models';
 import type { ContactSource, Repositories } from '@/data/ports';
-import { http } from './client';
+import { avatarFileUrl, http } from './client';
 import {
   mapConversation,
   mapConversationPage,
@@ -36,6 +36,9 @@ export function createHttpUserRepository(): Repositories['users'] {
       if (source?.applicationId) query.application_id = idOf(source.applicationId);
       const data = await http.get<Record<string, unknown>>(`/users/${encodeURIComponent(uid)}`, query);
       return mapPeerProfile(data);
+    },
+    avatarUrl(uid: string): string {
+      return avatarFileUrl(uid);
     },
   };
 }
