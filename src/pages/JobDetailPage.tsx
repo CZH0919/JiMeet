@@ -25,6 +25,7 @@ import { JobTypeTag, TagTag } from '@/components/job/JobTypeTag';
 import { QuotaProgress } from '@/components/job/QuotaProgress';
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
+import { CardRibbonDecor } from '@/components/ui/PageBanner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState, PageLoader } from '@/components/ui/Feedback';
 import { Field, Textarea } from '@/components/ui/Field';
@@ -138,81 +139,90 @@ export function JobDetailPage() {
     <div className="page-shell py-8 sm:py-10">
       <Link
         to="/jobs"
-        className="mb-4 inline-flex items-center gap-1 text-sm text-ink2 transition-colors hover:text-ink"
+        className="mb-4 inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-3.5 py-1.5 text-sm text-ink2 transition-colors hover:border-[#93C5FD] hover:text-primary"
       >
         <ArrowLeft size={15} /> 返回招聘列表
       </Link>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* 主体 */}
-        <article className="panel px-6 py-7 sm:px-8">
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="min-w-0 flex-1 text-2xl font-bold leading-snug tracking-tight text-ink">
-              {job.title}
-            </h1>
-            <span className="shrink-0 pt-1">
-              <JobStatusBadge status={job.status} />
-            </span>
+        <article className="panel overflow-hidden">
+          <div className="relative overflow-hidden border-b border-line bg-gradient-to-r from-[#EFF6FF] via-[#E5F0FF] to-[#F7FAFF] px-6 py-6 sm:px-8">
+            <CardRibbonDecor />
+            <div className="relative z-10">
+              <div className="flex items-start justify-between gap-3">
+                <h1 className="min-w-0 flex-1 text-2xl font-bold leading-snug tracking-tight text-primary">
+                  {job.title}
+                </h1>
+                <span className="shrink-0 pt-1">
+                  <JobStatusBadge status={job.status} />
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <JobTypeTag type={job.type} />
+                {job.tags.map((t) => (
+                  <TagTag key={t.id} tag={t} />
+                ))}
+                {job.isDeleted && (
+                  <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-xs text-danger">已删除</span>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <JobTypeTag type={job.type} />
-            {job.tags.map((t) => (
-              <TagTag key={t.id} tag={t} />
-            ))}
-            {job.isDeleted && (
-              <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-xs text-danger">已删除</span>
+          <div className="px-6 py-6 sm:px-8">
+            <div className="grid grid-cols-1 gap-4 rounded-lg border border-[#DBEAFE] bg-gradient-to-r from-[#F4F8FF] to-[#ECF4FF]/70 px-5 py-4 sm:grid-cols-3">
+              <InfoItem
+                icon={<CalendarClock size={15} className="text-primary" />}
+                label="截止时间"
+                value={formatDateTime(job.deadline)}
+                hint={`剩余 ${remainingTime(job.deadline)}`}
+              />
+              <InfoItem
+                icon={<Users size={15} className="text-primary" />}
+                label="计划人数"
+                value={job.minHeadcount ? `${job.minHeadcount}–${job.maxHeadcount} 人` : `${job.maxHeadcount} 人`}
+                hint={`已接受 ${job.acceptedCount} 人`}
+              />
+              <InfoItem
+                icon={<Clock3 size={15} className="text-primary" />}
+                label="发布时间"
+                value={formatDateTime(job.createdAt)}
+                hint={`更新于 ${formatDateTime(job.updatedAt)}`}
+              />
+            </div>
+
+            <section className="mt-7">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-primary">
+                <span className="h-4 w-1 rounded-full bg-primary" /> 需求描述
+              </h2>
+              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-8 text-ink2">{job.description}</p>
+            </section>
+
+            {job.note && (
+              <section className="mt-6 rounded-lg border border-[#BFDBFE] border-l-4 border-l-primary bg-primary-soft/60 px-5 py-4">
+                <h2 className="text-sm font-semibold text-primary">发布者补充说明</h2>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink2">{job.note}</p>
+              </section>
+            )}
+
+            {job.announcementId && (
+              <section className="mt-6">
+                <Link
+                  to={`/announcements/${job.announcementId}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-surface px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary-soft"
+                >
+                  <Megaphone size={15} /> 查看关联公告
+                </Link>
+              </section>
             )}
           </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-4 rounded-md bg-page px-5 py-4 sm:grid-cols-3">
-            <InfoItem
-              icon={<CalendarClock size={15} />}
-              label="截止时间"
-              value={formatDateTime(job.deadline)}
-              hint={`剩余 ${remainingTime(job.deadline)}`}
-            />
-            <InfoItem
-              icon={<Users size={15} />}
-              label="计划人数"
-              value={job.minHeadcount ? `${job.minHeadcount}–${job.maxHeadcount} 人` : `${job.maxHeadcount} 人`}
-              hint={`已接受 ${job.acceptedCount} 人`}
-            />
-            <InfoItem
-              icon={<Clock3 size={15} />}
-              label="发布时间"
-              value={formatDateTime(job.createdAt)}
-              hint={`更新于 ${formatDateTime(job.updatedAt)}`}
-            />
-          </div>
-
-          <section className="mt-7">
-            <h2 className="text-base font-semibold text-ink">需求描述</h2>
-            <p className="mt-3 whitespace-pre-wrap text-[15px] leading-8 text-ink2">{job.description}</p>
-          </section>
-
-          {job.note && (
-            <section className="mt-6 rounded-md border border-line bg-page px-5 py-4">
-              <h2 className="text-sm font-semibold text-ink">发布者补充说明</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink2">{job.note}</p>
-            </section>
-          )}
-
-          {job.announcementId && (
-            <section className="mt-6">
-              <Link
-                to={`/announcements/${job.announcementId}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-4 py-2 text-sm text-ink transition-colors hover:border-primary/40 hover:text-primary"
-              >
-                <Megaphone size={15} /> 查看关联公告
-              </Link>
-            </section>
-          )}
         </article>
 
         {/* 侧栏 */}
         <aside className="flex flex-col gap-4">
-          <div className="panel px-5 py-5">
+          <div className="panel-tint px-5 py-5">
             <div className="flex items-center gap-3">
               <Avatar uid={job.publisher.id || null} name={job.publisher.name} size="md" />
               <div className="min-w-0">
@@ -241,11 +251,11 @@ export function JobDetailPage() {
             {canContact && (
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Link to={`/users/${job.publisher.id}?recruitment_id=${job.id}`}>
-                  <Button variant="secondary" className="w-full">
+                  <Button variant="secondary" className="w-full bg-white">
                     个人主页
                   </Button>
                 </Link>
-                <Button variant="secondary" className="w-full" loading={contacting} onClick={contactPublisher}>
+                <Button variant="secondary" className="w-full bg-white" loading={contacting} onClick={contactPublisher}>
                   <MessageSquare size={15} /> 发消息
                 </Button>
               </div>
@@ -253,7 +263,7 @@ export function JobDetailPage() {
 
             <div className="mt-5 border-t border-line pt-5">
               {job.myApplicationStatus && job.myApplicationStatus !== 'withdrawn' ? (
-                <div className="rounded-md bg-primary-soft px-4 py-3 text-sm text-primary">
+                <div className="rounded-md border border-[#BFDBFE] bg-primary-soft px-4 py-3 text-sm text-primary">
                   你已申请该招聘 · 当前状态「{APPLICATION_STATUS_LABEL[job.myApplicationStatus]}」
                   <Link
                     to="/me?tab=applications"
@@ -263,14 +273,12 @@ export function JobDetailPage() {
                   </Link>
                 </div>
               ) : applyOk ? (
-                <>
-                  <Button size="lg" className="w-full" onClick={() => setApplyOpen(true)}>
-                    提交申请
-                  </Button>
-                </>
+                <Button size="lg" className="w-full rounded-full" onClick={() => setApplyOpen(true)}>
+                  提交申请
+                </Button>
               ) : (
                 <>
-                  <Button size="lg" className="w-full" disabled>
+                  <Button size="lg" className="w-full rounded-full" disabled>
                     提交申请
                   </Button>
                   {applyReason && <p className="mt-2 text-center text-xs text-ink2">{applyReason}</p>}
@@ -282,7 +290,7 @@ export function JobDetailPage() {
           {/* 发布者管理区 */}
           {(isPublisher || canViewApps) && (
             <div className="panel px-5 py-5">
-              <p className="text-sm font-semibold text-ink">发布者管理</p>
+              <p className="text-sm font-semibold text-primary">发布者管理</p>
               <div className="mt-3 flex flex-col gap-2">
                 {canViewApps && (
                   <Link to={`/jobs/${job.id}/applications`}>
@@ -319,7 +327,7 @@ export function JobDetailPage() {
 
       {/* 管理员治理区（独立、红色、底部；SRS 2.3 要求与基础身份入口分离） */}
       {canGovern && (
-        <section className="mt-5 rounded-lg border border-danger/25 bg-danger-soft/40 px-6 py-5">
+        <section className="mt-5 rounded-lg border border-danger/25 border-l-4 border-l-danger bg-danger-soft/45 px-6 py-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-danger">
             <ShieldAlert size={16} /> 管理员操作
           </h2>
@@ -412,8 +420,8 @@ function InfoItem({
         {icon}
         {label}
       </span>
-      <span className="text-sm font-medium text-ink">{value}</span>
-      {hint && <span className="text-[11px] text-muted">{hint}</span>}
+      <span className="text-sm font-semibold text-ink">{value}</span>
+      {hint && <span className="text-[11px] text-primary/75">{hint}</span>}
     </div>
   );
 }

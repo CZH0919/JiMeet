@@ -1,4 +1,5 @@
-import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { clsx } from 'clsx';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ToastHost } from '@/components/ui/ToastHost';
 import { RequireAdmin, RequireAuth } from '@/components/guards';
@@ -18,9 +19,19 @@ import { PeerProfilePage } from '@/pages/PeerProfilePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
 import { ForbiddenPage, NotFoundPage } from '@/pages/ErrorPages';
 
+function routeSceneClass(pathname: string): string {
+  if (pathname.startsWith('/jobs')) return 'bg-scene-jobs';
+  if (pathname.startsWith('/me') || pathname.startsWith('/users')) return 'bg-scene-profile';
+  if (pathname.startsWith('/messages')) return 'bg-scene-chat';
+  if (pathname.startsWith('/admin')) return 'bg-scene-admin';
+  return 'bg-scene-home';
+}
+
 function AppLayout() {
+  const { pathname } = useLocation();
+
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={clsx('flex min-h-screen flex-col transition-colors duration-300', routeSceneClass(pathname))}>
       <AppHeader />
       <main className="flex-1">
         <Outlet />

@@ -14,6 +14,7 @@ import { toast } from '@/stores/toast';
 import { formatRelative } from '@/domain/format';
 import { messageLength, validateMessage, LIMITS } from '@/domain/validation';
 import { Button } from '@/components/ui/Button';
+import { PageBanner } from '@/components/ui/PageBanner';
 import { Avatar } from '@/components/account/Avatar';
 
 const MESSAGE_PAGE_SIZE = MAX_PAGE_SIZE;
@@ -255,215 +256,222 @@ export function ChatPage() {
 
   return (
     <div className="page-shell py-8 sm:py-10">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-ink">
-            消息
-            {unreadTotal > 0 && (
-              <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
-                {unreadTotal} 条未读
-              </span>
-            )}
-          </h1>
-          <p className="mt-1 text-sm text-ink2">与招聘发布者或申请人沟通，内容仅双方可见</p>
-        </div>
-      </div>
+      <section className="panel overflow-hidden">
+        <PageBanner
+          variant="ribbons"
+          title={
+            <span className="flex items-center gap-2.5">
+              <span>消息</span>
+              {unreadTotal > 0 && (
+                <span className="rounded-full bg-danger px-2.5 py-0.5 text-xs font-medium text-white shadow-sm">
+                  {unreadTotal} 条未读
+                </span>
+              )}
+            </span>
+          }
+          subtitle="与招聘发布者或申请人沟通，内容仅双方可见"
+        />
 
-      <div className="panel flex h-[calc(100vh-14rem)] min-h-[440px] overflow-hidden">
-        {/* 联系人列表 */}
-        <aside
-          className={clsx(
-            'w-full shrink-0 flex-col border-r border-line sm:flex sm:w-72',
-            activeId ? 'hidden' : 'flex',
-          )}
-        >
-          <div className="border-b border-line p-3">
-            <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-              <input
-                value={kw}
-                onChange={(e) => setKw(e.target.value)}
-                placeholder="搜索已有会话"
-                className="w-full rounded-md border border-line bg-page py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-none"
-              />
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {conversations.loading && <p className="px-4 py-6 text-center text-xs text-muted">加载中…</p>}
-            {conversations.error && (
-              <div className="px-4 py-6 text-center text-xs text-muted">
-                {conversations.error}
-                <button onClick={conversations.reload} className="mt-2 block w-full text-primary">
-                  重试
-                </button>
+        <div className="flex h-[calc(100vh-17rem)] min-h-[440px] overflow-hidden">
+          {/* 联系人列表 */}
+          <aside
+            className={clsx(
+              'w-full shrink-0 flex-col border-r border-line bg-primary-soft/20 sm:flex sm:w-72',
+              activeId ? 'hidden' : 'flex',
+            )}
+          >
+            <div className="border-b border-line p-3">
+              <div className="relative">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+                <input
+                  value={kw}
+                  onChange={(e) => setKw(e.target.value)}
+                  placeholder="搜索已有会话"
+                  className="w-full rounded-full border border-[#BFDBFE] bg-surface py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-none"
+                />
               </div>
-            )}
-            {!conversations.loading && !conversations.error && filtered.length === 0 && (
-              <p className="px-4 py-6 text-center text-xs text-muted">
-                暂无会话，可从招聘详情或申请列表发消息
-              </p>
-            )}
-            {filtered.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => openConversation(c)}
-                className={clsx(
-                  'flex w-full flex-col gap-1 border-b border-line/60 px-4 py-3 text-left transition-colors',
-                  c.id === activeId ? 'bg-primary-soft' : 'hover:bg-page',
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <Avatar uid={c.peer.id || null} name={c.peer.name} size="sm" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.peer.name}</span>
-                  {c.unreadCount > 0 && (
-                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
-                      {c.unreadCount > 99 ? '99+' : c.unreadCount}
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {conversations.loading && <p className="px-4 py-6 text-center text-xs text-muted">加载中…</p>}
+              {conversations.error && (
+                <div className="px-4 py-6 text-center text-xs text-muted">
+                  {conversations.error}
+                  <button onClick={conversations.reload} className="mt-2 block w-full text-primary">
+                    重试
+                  </button>
+                </div>
+              )}
+              {!conversations.loading && !conversations.error && filtered.length === 0 && (
+                <p className="px-4 py-6 text-center text-xs text-muted">
+                  暂无会话，可从招聘详情或申请列表发消息
+                </p>
+              )}
+              {filtered.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => openConversation(c)}
+                  className={clsx(
+                    'flex w-full flex-col gap-1 border-b border-line/60 px-4 py-3 text-left transition-colors',
+                    c.id === activeId
+                      ? 'border-l-[3px] border-l-primary bg-primary-soft'
+                      : 'hover:bg-white/75',
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <Avatar uid={c.peer.id || null} name={c.peer.name} size="sm" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.peer.name}</span>
+                    {c.unreadCount > 0 && (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
+                        {c.unreadCount > 99 ? '99+' : c.unreadCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-2 pl-10">
+                    <span className="min-w-0 flex-1 truncate text-xs text-ink2">
+                      {c.lastMessage
+                        ? `${c.lastMessage.senderId === user?.id ? '我：' : ''}${c.lastMessage.text}`
+                        : '暂无消息'}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-muted">
+                      {c.lastMessage ? formatRelative(c.lastMessage.createdAt) : ''}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          {/* 会话区 */}
+          <div className={clsx('min-w-0 flex-1 flex-col bg-surface', activeId ? 'flex' : 'hidden sm:flex')}>
+            {!activeId ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted">
+                <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#BFDBFE] bg-gradient-to-br from-[#F0F7FF] to-[#DBEAFE]/70 text-[#3B82F6]">
+                  <MessageSquare size={24} strokeWidth={1.6} />
+                </span>
+                选择一个会话开始聊天
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 border-b border-line bg-primary-soft/25 px-4 py-3">
+                  <button
+                    onClick={() => navigate('/messages')}
+                    className="rounded-md p-1 text-muted hover:bg-primary-soft hover:text-primary sm:hidden"
+                    aria-label="返回会话列表"
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  {active && (
+                    <Avatar uid={active.peer.id || null} name={active.peer.name} size="xs" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+                    {active?.peer.name ?? '会话'}
+                  </span>
+                  {active && (
+                    <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
+                      {active.peer.role === 'teacher' ? '教师' : '学生'}
                     </span>
                   )}
-                </span>
-                <span className="flex items-center gap-2 pl-10">
-                  <span className="min-w-0 flex-1 truncate text-xs text-ink2">
-                    {c.lastMessage
-                      ? `${c.lastMessage.senderId === user?.id ? '我：' : ''}${c.lastMessage.text}`
-                      : '暂无消息'}
-                  </span>
-                  <span className="shrink-0 text-[11px] text-muted">
-                    {c.lastMessage ? formatRelative(c.lastMessage.createdAt) : ''}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </aside>
-
-        {/* 会话区 */}
-        <div className={clsx('min-w-0 flex-1 flex-col', activeId ? 'flex' : 'hidden sm:flex')}>
-          {!activeId ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-muted">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted-soft">
-                <MessageSquare size={22} />
-              </span>
-              选择一个会话开始聊天
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-                <button
-                  onClick={() => navigate('/messages')}
-                  className="rounded-md p-1 text-muted hover:bg-muted-soft hover:text-ink sm:hidden"
-                  aria-label="返回会话列表"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                {active && (
-                  <Avatar uid={active.peer.id || null} name={active.peer.name} size="xs" />
-                )}
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-                  {active?.peer.name ?? '会话'}
-                </span>
-                {active && (
-                  <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
-                    {active.peer.role === 'teacher' ? '教师' : '学生'}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-                {msgLoading ? (
-                  <p className="py-8 text-center text-xs text-muted">加载中…</p>
-                ) : msgError ? (
-                  <div className="py-8 text-center text-xs text-muted">
-                    {msgError}
-                    <button
-                      onClick={() => setReloadTick((t) => t + 1)}
-                      className="mt-2 block w-full text-primary"
-                    >
-                      重试
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {hasMore && (
-                      <div className="mb-4 text-center">
-                        <Button size="sm" variant="secondary" loading={olderLoading} onClick={() => void loadOlder()}>
-                          加载更早的消息
-                        </Button>
-                      </div>
-                    )}
-                    {messages.length === 0 && (
-                      <p className="py-8 text-center text-xs text-muted">暂无消息</p>
-                    )}
-                    <div className="flex flex-col gap-3">
-                      {messages.map((m) => {
-                        const mine = m.senderId === user?.id;
-                        return (
-                          <div key={m.id} className={clsx('flex', mine ? 'justify-end' : 'justify-start')}>
-                            <div className="max-w-[78%]">
-                              <div
-                                className={clsx(
-                                  'whitespace-pre-wrap break-words rounded-lg px-4 py-2.5 text-sm leading-relaxed',
-                                  mine ? 'bg-primary text-white' : 'bg-page text-ink',
-                                )}
-                              >
-                                {m.text}
-                              </div>
-                              <p className={clsx('mt-1 text-[11px] text-muted', mine ? 'text-right' : 'text-left')}>
-                                {new Date(m.createdAt).toLocaleString('zh-CN', {
-                                  month: '2-digit',
-                                  day: '2-digit',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div ref={bottomRef} />
-                  </>
-                )}
-              </div>
-
-              <div className="border-t border-line p-3 sm:p-4">
-                <div className="flex items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <textarea
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                          e.preventDefault();
-                          void send();
-                        }
-                      }}
-                      rows={2}
-                      placeholder="输入纯文本消息，Enter 发送，Shift+Enter 换行"
-                      className={clsx(
-                        'w-full resize-none rounded-md border bg-page px-3 py-2 text-sm leading-relaxed focus:border-primary focus:outline-none',
-                        inputLength > LIMITS.message ? 'border-danger' : 'border-line',
-                      )}
-                    />
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-muted">
-                      <span>
-                        {pausedSeconds > 0
-                          ? `发送已暂停，请 ${pausedSeconds} 秒后重试`
-                          : '仅纯文本，支持基础 Emoji'}
-                      </span>
-                      <span className={clsx(inputLength > LIMITS.message && 'text-danger')}>
-                        {inputLength}/{LIMITS.message}
-                      </span>
-                    </div>
-                  </div>
-                  <Button onClick={() => void send()} disabled={!canSend} loading={sending}>
-                    <Send size={15} /> 发送
-                  </Button>
                 </div>
-              </div>
-            </>
-          )}
+
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+                  {msgLoading ? (
+                    <p className="py-8 text-center text-xs text-muted">加载中…</p>
+                  ) : msgError ? (
+                    <div className="py-8 text-center text-xs text-muted">
+                      {msgError}
+                      <button
+                        onClick={() => setReloadTick((t) => t + 1)}
+                        className="mt-2 block w-full text-primary"
+                      >
+                        重试
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {hasMore && (
+                        <div className="mb-4 text-center">
+                          <Button size="sm" variant="secondary" loading={olderLoading} onClick={() => void loadOlder()}>
+                            加载更早的消息
+                          </Button>
+                        </div>
+                      )}
+                      {messages.length === 0 && (
+                        <p className="py-8 text-center text-xs text-muted">暂无消息</p>
+                      )}
+                      <div className="flex flex-col gap-3">
+                        {messages.map((m) => {
+                          const mine = m.senderId === user?.id;
+                          return (
+                            <div key={m.id} className={clsx('flex', mine ? 'justify-end' : 'justify-start')}>
+                              <div className="max-w-[78%]">
+                                <div
+                                  className={clsx(
+                                    'whitespace-pre-wrap break-words rounded-xl px-4 py-2.5 text-sm leading-relaxed',
+                                    mine
+                                      ? 'btn-gradient text-white'
+                                      : 'border border-line bg-primary-soft/50 text-ink',
+                                  )}
+                                >
+                                  {m.text}
+                                </div>
+                                <p className={clsx('mt-1 text-[11px] text-muted', mine ? 'text-right' : 'text-left')}>
+                                  {new Date(m.createdAt).toLocaleString('zh-CN', {
+                                    month: '2-digit',
+                                    day: '2-digit',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div ref={bottomRef} />
+                    </>
+                  )}
+                </div>
+
+                <div className="border-t border-line bg-primary-soft/15 p-3 sm:p-4">
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <textarea
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            void send();
+                          }
+                        }}
+                        rows={2}
+                        placeholder="输入纯文本消息，Enter 发送，Shift+Enter 换行"
+                        className={clsx(
+                          'w-full resize-none rounded-lg border bg-surface px-3 py-2 text-sm leading-relaxed focus:border-primary focus:outline-none',
+                          inputLength > LIMITS.message ? 'border-danger' : 'border-[#BFDBFE]',
+                        )}
+                      />
+                      <div className="mt-1 flex items-center justify-between text-[11px] text-muted">
+                        <span>
+                          {pausedSeconds > 0
+                            ? `发送已暂停，请 ${pausedSeconds} 秒后重试`
+                            : '仅纯文本，支持基础 Emoji'}
+                        </span>
+                        <span className={clsx(inputLength > LIMITS.message && 'text-danger')}>
+                          {inputLength}/{LIMITS.message}
+                        </span>
+                      </div>
+                    </div>
+                    <Button className="rounded-full px-5" onClick={() => void send()} disabled={!canSend} loading={sending}>
+                      <Send size={15} /> 发送
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

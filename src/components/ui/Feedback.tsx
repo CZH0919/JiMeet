@@ -51,8 +51,8 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-16">
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-muted-soft text-muted">
-        {icon ?? <Inbox className="h-7 w-7" />}
+      <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#BFDBFE] bg-gradient-to-br from-[#F0F7FF] to-[#DBEAFE]/70 text-[#3B82F6] shadow-sm">
+        {icon ?? <Inbox className="h-7 w-7" strokeWidth={1.6} />}
       </span>
       <p className="text-sm font-medium text-ink2">{title}</p>
       {description && <p className="max-w-sm text-center text-xs leading-relaxed text-muted">{description}</p>}
@@ -63,7 +63,7 @@ export function EmptyState({
 
 export function InfoBanner({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-md bg-primary-soft px-4 py-3 text-[13px] leading-relaxed text-primary">
+    <div className="flex items-start gap-2.5 rounded-lg border border-[#BFDBFE] border-l-4 border-l-primary bg-gradient-to-r from-[#EFF6FF] to-[#E2EEFF]/70 px-4 py-3 text-[13px] leading-relaxed text-primary">
       <Info className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{children}</span>
     </div>

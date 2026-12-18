@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'danger-outline';
+type Variant = 'primary' | 'solid' | 'secondary' | 'danger' | 'ghost' | 'danger-outline';
 type Size = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,13 +13,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<Variant, string> = {
   primary:
-    'bg-primary text-white shadow-[0_10px_24px_-14px_rgba(47,107,255,0.95)] hover:bg-primary-hover disabled:bg-muted disabled:shadow-none disabled:cursor-not-allowed',
+    'btn-gradient text-white disabled:bg-none disabled:bg-muted disabled:shadow-none disabled:cursor-not-allowed',
+  solid:
+    'bg-primary text-white shadow-[0_8px_18px_-8px_rgba(30,58,138,0.55)] hover:bg-primary-hover disabled:bg-muted disabled:shadow-none disabled:cursor-not-allowed',
   secondary:
-    'bg-surface text-ink border border-line hover:border-primary/40 hover:text-primary disabled:text-muted disabled:cursor-not-allowed',
+    'bg-surface text-primary border border-[#BFDBFE] hover:border-primary/50 hover:bg-primary-soft/60 disabled:text-muted disabled:border-line disabled:cursor-not-allowed',
   danger: 'bg-danger text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed',
   'danger-outline':
     'bg-surface text-danger border border-danger/35 hover:bg-danger-soft disabled:opacity-50 disabled:cursor-not-allowed',
-  ghost: 'text-ink2 hover:bg-muted-soft hover:text-ink disabled:opacity-50',
+  ghost: 'text-ink2 hover:bg-primary-soft/70 hover:text-primary disabled:opacity-50',
 };
 
 const sizes: Record<Size, string> = {

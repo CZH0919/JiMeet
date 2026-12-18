@@ -14,7 +14,7 @@ export function JobCard({ job }: { job: Job }) {
   return (
     <Link
       to={`/jobs/${job.id}`}
-      className="group flex h-full flex-col gap-3 rounded-lg border border-line bg-surface p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-pop"
+      className="group relative flex h-full flex-col gap-3 overflow-hidden rounded-lg border border-line border-l-[3px] border-l-primary/85 bg-surface/95 p-5 shadow-card backdrop-blur-[2px] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#93C5FD] hover:border-l-primary hover:shadow-pop"
     >
       <div className="flex items-center justify-between gap-2">
         <JobTypeTag type={job.type} />
@@ -31,23 +31,21 @@ export function JobCard({ job }: { job: Job }) {
         ))}
       </div>
 
-      <p className="text-xs text-ink2">
-        发布者 {job.publisher.name}
-      </p>
+      <p className="text-xs text-ink2">发布者 {job.publisher.name}</p>
 
-      <div className="mt-auto flex items-center justify-between border-t border-line pt-3 text-xs text-ink2">
-        <span className="flex items-center gap-1">
-          <CalendarClock size={14} className="text-muted" />
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 text-xs text-ink2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft/80 px-2.5 py-0.5 font-medium text-primary">
+          <CalendarClock size={13} />
           剩余 {remainingTime(job.deadline)}
         </span>
-        <span className="flex items-center gap-1">
-          <Users size={14} className="text-muted" />
+        <span className="flex items-center gap-1 text-ink2">
+          <Users size={14} className="text-[#3B82F6]" />
           {headcountLabel(job)}
         </span>
       </div>
 
       {job.myApplicationStatus && (
-        <div className="rounded-md bg-primary-soft px-3 py-1.5 text-xs text-primary">
+        <div className="rounded-md border border-[#BFDBFE] bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary">
           已申请 · {APPLICATION_STATUS_LABEL[job.myApplicationStatus]}
         </div>
       )}

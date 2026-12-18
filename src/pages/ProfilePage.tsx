@@ -1,6 +1,7 @@
 import {
   Briefcase,
   Camera,
+  ClipboardList,
   Download,
   FileText,
   Inbox,
@@ -26,6 +27,7 @@ import { validateNickname } from '@/domain/validation';
 import { ApplicationStatusBadge, JobStatusBadge, SubmissionStatusBadge } from '@/components/ui/StatusBadge';
 import { QuotaProgress } from '@/components/job/QuotaProgress';
 import { Button } from '@/components/ui/Button';
+import { CardRibbonDecor } from '@/components/ui/PageBanner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -142,24 +144,27 @@ export function ProfilePage() {
 
   return (
     <div className="page-shell py-8 sm:py-10">
-      {/* 个人信息卡 */}
-      <section className="panel flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center">
-        <div className="relative mx-auto shrink-0 sm:mx-0">
+      {/* 个人信息卡（右侧带蓝调丝带底纹） */}
+      <section className="panel relative flex flex-col gap-5 overflow-hidden px-6 py-6 sm:flex-row sm:items-center">
+        <CardRibbonDecor />
+
+        <div className="relative z-10 mx-auto shrink-0 sm:mx-0">
           <Avatar uid={user.id} name={user.name} avatar={user.avatar} size="lg" />
           <button
             type="button"
             onClick={() => setAvatarOpen(true)}
             aria-label="更换头像"
             title="更换头像"
-            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-ink2 shadow-card transition-colors hover:border-primary/40 hover:text-primary"
+            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-[#BFDBFE] bg-surface text-primary shadow-card transition-colors hover:bg-primary-soft"
           >
             <Camera size={14} />
           </button>
         </div>
-        <div className="min-w-0 flex-1">
+
+        <div className="relative z-10 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-lg font-semibold text-ink">{user.name}</span>
-            <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs text-primary">
+            <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
               {ROLE_LABEL[user.role]}
             </span>
             {user.isAdmin && (
@@ -173,7 +178,7 @@ export function ProfilePage() {
                 setNickErr(null);
                 setNickOpen(true);
               }}
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-ink2 transition-colors hover:bg-muted-soft hover:text-ink"
+              className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-white/90 px-2.5 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary-soft"
             >
               <Pencil size={12} /> 修改昵称
             </button>
@@ -183,21 +188,22 @@ export function ProfilePage() {
             <span className="truncate">{user.email}</span>
           </p>
         </div>
-        <Button className="shrink-0" onClick={() => navigate('/jobs/new')}>
+
+        <Button className="relative z-10 shrink-0" onClick={() => navigate('/jobs/new')}>
           <Plus size={15} /> 发布招聘
         </Button>
       </section>
 
-      {/* 未确认个人信息处理告知提醒 */}
+      {/* 未确认个人信息处理告知提醒（蓝调渐变 + 左侧深蓝粗竖条） */}
       {!user.privacyConsented && (
-        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm leading-relaxed text-ink2">
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-[#BFDBFE] border-l-4 border-l-primary bg-gradient-to-r from-[#EFF6FF] to-[#DFECFF]/75 px-5 py-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm leading-relaxed text-ink">
             确认<PrivacyNoticeButton />后方可投递简历。
           </p>
           <Button
             size="sm"
             variant="secondary"
-            className="shrink-0"
+            className="shrink-0 bg-white"
             onClick={() => void consentPrivacy()}
           >
             我已阅读并确认
@@ -205,21 +211,31 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* 概览 */}
+      {/* 概览双卡（蓝调边框 + 右下角水印图标） */}
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="panel px-5 py-4">
+        <div className="panel-tint relative overflow-hidden px-5 py-4">
           <p className="text-xs text-ink2">我发布的招聘</p>
-          <p className="mt-1 text-xl font-semibold text-ink">{counts.jobs}</p>
+          <p className="mt-1 text-xl font-bold text-primary">{counts.jobs}</p>
+          <Briefcase
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-2 right-3 h-14 w-14 text-[#93C5FD]/40"
+            strokeWidth={1.4}
+          />
         </div>
-        <div className="panel px-5 py-4">
+        <div className="panel-tint relative overflow-hidden px-5 py-4">
           <p className="text-xs text-ink2">我提交的申请</p>
-          <p className="mt-1 text-xl font-semibold text-ink">{counts.apps}</p>
+          <p className="mt-1 text-xl font-bold text-primary">{counts.apps}</p>
+          <ClipboardList
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-2 right-3 h-14 w-14 text-[#93C5FD]/40"
+            strokeWidth={1.4}
+          />
         </div>
       </div>
 
       {/* 管理员入口：与基础身份功能分开（SRS 2.3） */}
       {user.isAdmin && (
-        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-danger/20 bg-danger-soft/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-danger/25 border-l-4 border-l-danger bg-danger-soft/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-danger">管理员功能</p>
             <p className="mt-0.5 text-xs text-ink2">发布公告，或删除不合规内容。</p>
@@ -239,60 +255,67 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-line">
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={clsx(
-              '-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm transition-colors',
-              tab === key
-                ? 'border-primary font-medium text-primary'
-                : 'border-transparent text-ink2 hover:text-ink',
-            )}
-          >
-            <Icon size={15} /> {label}
-          </button>
-        ))}
-      </div>
+      {/* Tabs 与内容区合并进同一张白色大卡片 */}
+      <section className="panel mt-5 overflow-hidden">
+        <div className="flex flex-wrap gap-1 border-b border-line px-4 pt-1">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={clsx(
+                '-mb-px flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm transition-colors',
+                tab === key
+                  ? 'border-primary font-semibold text-primary'
+                  : 'border-transparent text-ink2 hover:text-primary',
+              )}
+            >
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </div>
 
-      <div className="mt-5">
-        {tab === 'mine' && (
-          <MineJobsTab loading={myJobs.loading} error={myJobs.error} jobs={myJobs.data ?? []} reload={myJobs.reload} />
-        )}
+        <div className="p-5 sm:p-6">
+          {tab === 'mine' && (
+            <MineJobsTab
+              loading={myJobs.loading}
+              error={myJobs.error}
+              jobs={myJobs.data ?? []}
+              reload={myJobs.reload}
+            />
+          )}
 
-        {tab === 'received' && (
-          <ReceivedTab
-            loading={myJobs.loading || received.loading}
-            error={received.error}
-            items={received.data ?? []}
-            reload={received.reload}
-          />
-        )}
+          {tab === 'received' && (
+            <ReceivedTab
+              loading={myJobs.loading || received.loading}
+              error={received.error}
+              items={received.data ?? []}
+              reload={received.reload}
+            />
+          )}
 
-        {tab === 'applications' && (
-          <MyApplicationsTab
-            loading={myApps.loading}
-            error={myApps.error}
-            apps={myApps.data ?? []}
-            onWithdraw={setWithdrawTarget}
-            onEdit={(a) => void openEdit(a)}
-            onPreview={setPreviewTarget}
-            reload={myApps.reload}
-          />
-        )}
+          {tab === 'applications' && (
+            <MyApplicationsTab
+              loading={myApps.loading}
+              error={myApps.error}
+              apps={myApps.data ?? []}
+              onWithdraw={setWithdrawTarget}
+              onEdit={(a) => void openEdit(a)}
+              onPreview={setPreviewTarget}
+              reload={myApps.reload}
+            />
+          )}
 
-        {tab === 'submissions' && (
-          <MySubmissionsTab
-            loading={mySubmissions.loading}
-            error={mySubmissions.error}
-            items={mySubmissions.data ?? []}
-            highlightId={highlight}
-            reload={mySubmissions.reload}
-          />
-        )}
-      </div>
+          {tab === 'submissions' && (
+            <MySubmissionsTab
+              loading={mySubmissions.loading}
+              error={mySubmissions.error}
+              items={mySubmissions.data ?? []}
+              highlightId={highlight}
+              reload={mySubmissions.reload}
+            />
+          )}
+        </div>
+      </section>
 
       <ConfirmDialog
         open={!!withdrawTarget}
@@ -392,7 +415,9 @@ function MineJobsTab({
         title="你还没有发布过招聘"
         action={
           <Link to="/jobs/new">
-            <Button size="sm">去发布</Button>
+            <Button size="sm" variant="solid">
+              去发布
+            </Button>
           </Link>
         }
       />
@@ -432,7 +457,10 @@ function MineJobsTab({
     <div className="flex flex-col gap-3">
       <p className="text-xs text-ink2">进行中的招聘可编辑或删除。</p>
       {jobs.map((job) => (
-        <div key={job.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+        <div
+          key={job.id}
+          className="list-row flex flex-col gap-3 border-l-[3px] border-l-primary px-5 py-4 sm:flex-row sm:items-center"
+        >
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Link to={`/jobs/${job.id}`} className="text-sm font-semibold text-ink hover:text-primary">
@@ -524,13 +552,16 @@ function ReceivedTab({
   return (
     <div className="flex flex-col gap-3">
       {items.map(({ job, app }) => (
-        <div key={app.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+        <div
+          key={app.id}
+          className="list-row flex flex-col gap-3 border-l-[3px] border-l-primary px-5 py-4 sm:flex-row sm:items-center"
+        >
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Avatar uid={app.applicant.id || null} name={app.applicant.name} size="xs" />
               <span className="text-sm font-semibold text-ink">{app.applicant.name}</span>
               {!app.applicant.cancelled && (
-                <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
+                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary">
                   {ROLE_LABEL[app.applicant.role]}
                 </span>
               )}
@@ -582,7 +613,9 @@ function MyApplicationsTab({
         title="你还没有提交过申请"
         action={
           <Link to="/jobs">
-            <Button size="sm">浏览招聘</Button>
+            <Button size="sm" variant="solid">
+              浏览招聘
+            </Button>
           </Link>
         }
       />
@@ -593,7 +626,10 @@ function MyApplicationsTab({
     <div className="flex flex-col gap-3">
       <p className="text-xs text-ink2">处理中的申请可修改或撤回。</p>
       {apps.map((app) => (
-        <div key={app.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+        <div
+          key={app.id}
+          className="list-row flex flex-col gap-3 border-l-[3px] border-l-primary px-5 py-4 sm:flex-row sm:items-center"
+        >
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {app.jobDeleted ? (
@@ -681,7 +717,9 @@ function MySubmissionsTab({
         description="投稿需管理员审核，通过后展示在首页。"
         action={
           <Link to="/announcements/new">
-            <Button size="sm">去投稿</Button>
+            <Button size="sm" variant="solid">
+              去投稿
+            </Button>
           </Link>
         }
       />
@@ -695,14 +733,14 @@ function MySubmissionsTab({
         <div
           key={s.id}
           className={clsx(
-            'panel flex flex-col gap-2 px-5 py-4',
+            'list-row flex flex-col gap-2 border-l-[3px] border-l-primary px-5 py-4',
             highlightId === s.id && 'ring-2 ring-primary/35',
           )}
         >
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-ink">{s.title}</span>
             <SubmissionStatusBadge status={s.status} />
-            <span className="text-xs text-ink2">
+            <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
               {TIME_KIND_LABEL[s.timeKind]} {formatDateTime(s.eventAt)}
             </span>
           </div>
