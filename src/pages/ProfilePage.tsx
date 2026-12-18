@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  Camera,
   Download,
   FileText,
   Inbox,
@@ -28,6 +29,9 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Field, Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { Avatar } from '@/components/account/Avatar';
+import { AvatarDialog } from '@/components/account/AvatarDialog';
+import { PrivacyNoticeButton } from '@/components/account/PrivacyNotice';
 import { EditApplicationDialog } from '@/components/application/EditApplicationDialog';
 import { ResumePreview } from '@/components/application/ResumePreview';
 import { EmptyState, ErrorState, PageLoader } from '@/components/ui/Feedback';
@@ -37,7 +41,7 @@ type Tab = 'mine' | 'received' | 'applications' | 'submissions';
 
 const TABS: { key: Tab; label: string; icon: typeof Briefcase }[] = [
   { key: 'mine', label: '我发布的招聘', icon: Briefcase },
-  { key: 'received', label: '收到的申请', icon: Inbox },
+  { key: 'received', label: '待处理申请', icon: Inbox },
   { key: 'applications', label: '我提交的申请', icon: Send },
   { key: 'submissions', label: '我的投稿', icon: Megaphone },
 ];
@@ -84,6 +88,7 @@ export function ProfilePage() {
   const [editTarget, setEditTarget] = useState<Application | null>(null);
   const [previewTarget, setPreviewTarget] = useState<Application | null>(null);
   const [busy, setBusy] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [nickOpen, setNickOpen] = useState(false);
   const [nickname, setNickname] = useState(user?.name ?? '');
   const [nickErr, setNickErr] = useState<string | null>(null);
@@ -139,9 +144,18 @@ export function ProfilePage() {
     <div className="page-shell py-8 sm:py-10">
       {/* 个人信息卡 */}
       <section className="panel flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary">
-          {user.name.slice(0, 1)}
-        </span>
+        <div className="relative mx-auto shrink-0 sm:mx-0">
+          <Avatar uid={user.id} name={user.name} avatar={user.avatar} size="lg" />
+          <button
+            type="button"
+            onClick={() => setAvatarOpen(true)}
+            aria-label="更换头像"
+            title="更换头像"
+            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface text-ink2 shadow-card transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <Camera size={14} />
+          </button>
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-lg font-semibold text-ink">{user.name}</span>
@@ -165,7 +179,7 @@ export function ProfilePage() {
             </button>
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink2">
-            {user.realName && <span>姓名 {user.realName}</span>}
+            {user.realName && <span>姓名：{user.realName}</span>}
             <span className="truncate">{user.email}</span>
           </p>
         </div>
@@ -178,7 +192,7 @@ export function ProfilePage() {
       {!user.privacyConsented && (
         <div className="mt-4 flex flex-col gap-3 rounded-lg border border-warning/30 bg-warning-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm leading-relaxed text-ink2">
-            确认《个人信息处理告知》后方可投递简历。
+            确认<PrivacyNoticeButton />后方可投递简历。
           </p>
           <Button
             size="sm"
@@ -208,7 +222,7 @@ export function ProfilePage() {
         <div className="mt-4 flex flex-col gap-3 rounded-lg border border-danger/20 bg-danger-soft/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-danger">管理员功能</p>
-            <p className="mt-0.5 text-xs text-ink2">发布竞赛与活动公告，或处置不合规内容。</p>
+            <p className="mt-0.5 text-xs text-ink2">发布公告，或删除不合规内容。</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Link to="/announcements/new">
@@ -218,7 +232,7 @@ export function ProfilePage() {
             </Link>
             <Link to="/admin">
               <Button size="sm" variant="danger-outline">
-                内容治理后台
+                内容管理
               </Button>
             </Link>
           </div>
@@ -283,7 +297,7 @@ export function ProfilePage() {
       <ConfirmDialog
         open={!!withdrawTarget}
         title="撤回申请"
-        description={`撤回后「${withdrawTarget?.jobTitle}」的发布者将不再看到你的简历与补充说明，之后可重新投递。`}
+        description={`撤回后「${withdrawTarget?.jobTitle}」的发布者将不再看到你的简历与补充说明，之后可重新申请。`}
         confirmText="确认撤回"
         danger={false}
         loading={busy}
@@ -347,6 +361,8 @@ export function ProfilePage() {
           />
         )}
       </Modal>
+
+      <AvatarDialog open={avatarOpen} onClose={() => setAvatarOpen(false)} />
     </div>
   );
 }
@@ -474,8 +490,8 @@ function MineJobsTab({
         title="删除招聘"
         description={
           (deleteTarget?.affected ?? 0) > 0
-            ? `删除「${deleteTarget?.job.title}」不可恢复：当前有 ${deleteTarget?.affected} 份处理中/已接受的申请将转为已失效并通知申请人；已拒绝与已撤回记录保持原状态。`
-            : `删除「${deleteTarget?.job.title}」不可恢复：招聘从列表移除，不能继续投递或处理申请。`
+            ? `删除「${deleteTarget?.job.title}」不可恢复：当前有 ${deleteTarget?.affected} 份处理中或已接受的申请将变为已失效，并通知申请人。`
+            : `删除「${deleteTarget?.job.title}」不可恢复：招聘将从列表移除，不能继续申请或处理。`
         }
         confirmText="确认删除"
         loading={busy}
@@ -511,10 +527,13 @@ function ReceivedTab({
         <div key={app.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
+              <Avatar uid={app.applicant.id || null} name={app.applicant.name} size="xs" />
               <span className="text-sm font-semibold text-ink">{app.applicant.name}</span>
-              <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
-                {ROLE_LABEL[app.applicant.role]}
-              </span>
+              {!app.applicant.cancelled && (
+                <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
+                  {ROLE_LABEL[app.applicant.role]}
+                </span>
+              )}
               {app.modified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">
                   <span className="h-1.5 w-1.5 rounded-full bg-warning" /> 已修改
@@ -527,7 +546,7 @@ function ReceivedTab({
           </div>
           <Link to={`/jobs/${job.id}/applications`}>
             <Button size="sm" variant="secondary">
-              去处理
+              处理申请
             </Button>
           </Link>
         </div>
@@ -563,7 +582,7 @@ function MyApplicationsTab({
         title="你还没有提交过申请"
         action={
           <Link to="/jobs">
-            <Button size="sm">去逛招聘</Button>
+            <Button size="sm">浏览招聘</Button>
           </Link>
         }
       />

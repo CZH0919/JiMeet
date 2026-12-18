@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, Megaphone, ShieldAlert, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Megaphone, ShieldAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { repo } from '@/data';
@@ -8,6 +8,7 @@ import { formatDateTime } from '@/domain/format';
 import { ROLE_LABEL, TIME_KIND_LABEL } from '@/domain/labels';
 import { can } from '@/domain/permissions';
 import { validateModerationReason } from '@/domain/validation';
+import { JobCard } from '@/components/job/JobCard';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState, PageLoader } from '@/components/ui/Feedback';
@@ -21,6 +22,17 @@ export function AnnouncementDetailPage() {
   const navigate = useNavigate();
   const { data: item, loading, error, reload } = useAsync(
     () => repo.announcements.detail(id!),
+    [id],
+  );
+  // 公告与招聘的关联由招聘一侧建立，详情页按公告编号查询
+  const related = useAsync(
+    () =>
+      repo.jobs.list({
+        type: 'all',
+        page: 1,
+        pageSize: 6,
+        announcementId: Number(id),
+      }),
     [id],
   );
 
@@ -55,7 +67,7 @@ export function AnnouncementDetailPage() {
     setBusy(true);
     try {
       await repo.announcements.governRemove(item.id, reason);
-      toast.success('已下架该公告并通知作者');
+      toast.success('公告已删除，已通知发布者');
       navigate('/', { replace: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '操作失败');
@@ -87,7 +99,10 @@ export function AnnouncementDetailPage() {
                 </span>
                 <span className="text-muted">·</span>
                 <span>
-                  发布者 {item.author.name}（{ROLE_LABEL[item.author.role]}）
+                  发布者{' '}
+                  {item.author.cancelled
+                    ? item.author.name
+                    : `${item.author.name}（${ROLE_LABEL[item.author.role]}）`}
                 </span>
                 <span className="text-muted">·</span>
                 <span>发布于 {formatDateTime(item.createdAt)}</span>
@@ -119,31 +134,47 @@ export function AnnouncementDetailPage() {
               <ExternalLink size={15} /> 查看相关链接
             </a>
           )}
-          {item.recruitmentId &&
-            (item.recruitmentAvailable ? (
-              <Link
-                to={`/jobs/${item.recruitmentId}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-4 text-sm text-ink transition-colors hover:border-primary/40 hover:text-primary"
-              >
-                查看关联招聘
-              </Link>
-            ) : (
-              <span className="text-xs text-muted">关联招聘已删除或不可见</span>
-            ))}
+          {related.data && related.data.total > 0 && (
+            <Link
+              to={`/announcements/${item.id}/jobs`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-4 text-sm text-ink transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              查看相关招聘（{related.data.total}）<ArrowRight size={15} />
+            </Link>
+          )}
         </div>
+
+        {related.data && related.data.total > 0 && (
+          <section className="mt-8 border-t border-line pt-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-ink">相关招聘</h2>
+              <Link
+                to={`/announcements/${item.id}/jobs`}
+                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+              >
+                查看全部 <ArrowRight size={14} />
+              </Link>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {related.data.items.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+          </section>
+        )}
       </article>
 
       {/* 管理员治理区：与作者本人操作分开（SRS 2.3 / FR-11） */}
       {user?.isAdmin && can.governDeleteAnnouncement(item) && (
         <section className="mt-5 rounded-lg border border-danger/25 bg-danger-soft/40 px-6 py-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-danger">
-            <ShieldAlert size={16} /> 内容治理
+            <ShieldAlert size={16} /> 管理员操作
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-ink2">
-            需填写原因，操作将记入审计日志并通知作者。
+            删除公告需填写原因，并通知发布者。
           </p>
           <Button variant="danger" size="sm" className="mt-3" onClick={() => setGovernOpen(true)}>
-            <Trash2 size={14} /> 下架该公告
+            <Trash2 size={14} /> 管理员删除
           </Button>
         </section>
       )}
@@ -160,7 +191,7 @@ export function AnnouncementDetailPage() {
 
       <Modal
         open={governOpen}
-        title="治理下架公告"
+        title="删除公告"
         onClose={() => setGovernOpen(false)}
         footer={
           <>
@@ -168,14 +199,14 @@ export function AnnouncementDetailPage() {
               取消
             </Button>
             <Button variant="danger" onClick={doGovern} loading={busy}>
-              确认下架
+              确认删除
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-3">
           <p className="text-sm leading-relaxed text-ink2">
-            下架「{item.title}」并通知作者，原因将写入审计日志。
+            删除「{item.title}」并通知发布者，原因将写入审计日志。
           </p>
           <Field error={reasonErr ?? undefined} hint="1～500 字">
             <Textarea
@@ -184,7 +215,7 @@ export function AnnouncementDetailPage() {
                 setReason(e.target.value);
                 setReasonErr(null);
               }}
-              placeholder="请填写下架原因"
+              placeholder="请填写删除原因"
               maxLength={500}
             />
           </Field>

@@ -44,18 +44,51 @@ body,
   height: 100%;
 }
 
+/*
+ * 站内页面共用一张浅色背景图（public/images/bg-campus.jpg）：
+ * 固定不随页面切换/滚动，避免每次跳转都换一种底色显得花哨。
+ * 上面叠白纱与品牌色光晕，保证白色卡片与正文的对比度。
+ */
 body {
   margin: 0;
   background-color: rgb(var(--rgb-page));
   background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.34) 32%, rgba(255, 255, 255, 0.52) 100%),
     radial-gradient(1200px 620px at 12% -12%, rgba(47, 107, 255, 0.1), transparent 62%),
     radial-gradient(900px 520px at 96% 2%, rgba(122, 173, 255, 0.12), transparent 58%),
-    linear-gradient(180deg, #ffffff 0%, #f4f8fe 34%, #f7faff 100%);
+    url('/images/bg-campus.jpg');
+  background-size: auto, auto, auto, cover;
+  background-position: center, center, center, center bottom;
+  background-repeat: no-repeat;
   background-attachment: fixed;
   color: rgb(var(--rgb-ink));
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/*
+ * 登录页专用背景（public/images/login-bg.jpg）。
+ * 绘制稿里已经有「济遇」品牌字与校园插画，页面内只保留表单卡片，不再重复大标题。
+ */
+.login-bg {
+  background-color: #eef4fc;
+  background-image: url('/images/login-bg.jpg');
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/*
+ * 窄屏时 16:9 的绘制稿被裁得很窄，会露出半截标题字；
+ * 与登录页布局的 xl 断点保持一致，1280px 以下改用无文字的浅色纹理图，卡片周围留白更干净。
+ */
+@media (max-width: 1279px) {
+  .login-bg {
+    background-image: url('/images/bg-soft.jpg');
+    background-position: center center;
+  }
 }
 
 * {

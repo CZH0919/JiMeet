@@ -4,12 +4,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import type { JobType, Tag } from '@/domain/models';
 import { repo } from '@/data';
+import { fetchAllPages } from '@/data/fetchAll';
 import { useAsync } from '@/features/useAsync';
-import { fromLocalInputValue, toLocalInputValue } from '@/domain/format';
+import { formatDate, fromLocalInputValue, toLocalInputValue } from '@/domain/format';
 import { JOB_TYPE_LABEL } from '@/domain/labels';
 import { LIMITS, validateJobForm, type CreateJobInput, type FieldErrors } from '@/domain/validation';
 import { Button } from '@/components/ui/Button';
-import { Field, Input, Textarea } from '@/components/ui/Field';
+import { Field, Input, Select, Textarea } from '@/components/ui/Field';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { ErrorState, InfoBanner, PageLoader } from '@/components/ui/Feedback';
 import { toast } from '@/stores/toast';
@@ -25,6 +26,7 @@ const EMPTY: CreateJobInput = {
   minHeadcount: null,
   maxHeadcount: 5,
   deadline: '',
+  announcementId: null,
 };
 
 export function JobFormPage() {
@@ -36,7 +38,15 @@ export function JobFormPage() {
     () => (id ? repo.jobs.detail(id) : Promise.resolve(null)),
     [id],
   );
-  const tags = useAsync(() => repo.jobs.listTags(), []);
+  const tagList = useAsync(() => repo.jobs.listTags(), []);
+  // 关联公告只在发布时选择；编辑时后端保留原关联，表单只读展示
+  const announcements = useAsync(
+    () =>
+      isEdit
+        ? Promise.resolve([])
+        : fetchAllPages((p, s) => repo.announcements.list({ page: p, pageSize: s })),
+    [isEdit],
+  );
 
   const [form, setForm] = useState<CreateJobInput>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors<CreateJobInput>>({});
@@ -55,6 +65,7 @@ export function JobFormPage() {
       minHeadcount: existing.minHeadcount,
       maxHeadcount: existing.maxHeadcount,
       deadline: existing.deadline,
+      announcementId: existing.announcementId ? Number(existing.announcementId) : null,
     });
     setInitialized(true);
   }, [existing, initialized]);
@@ -107,13 +118,13 @@ export function JobFormPage() {
       </Link>
 
       <h1 className="text-xl font-bold text-ink">{isEdit ? '编辑招聘' : '发布招聘'}</h1>
-      <p className="mt-1 text-sm text-ink2">填写竞赛组队或校内活动的招聘信息。</p>
+      <p className="mt-1 text-sm text-ink2">竞赛组队或校内活动的用人需求。</p>
 
       <div className="mt-5">
         <InfoBanner>
           {isEdit
             ? '仅进行中且未到截止时间的招聘可修改，修改后会通知相关申请人。'
-            : '截止时间须晚于当前时间且不超过一年，人数上限 1–200 人。'}
+            : '发布后可在招聘详情页编辑、关闭或删除。'}
         </InfoBanner>
       </div>
 
@@ -138,7 +149,7 @@ export function JobFormPage() {
           </div>
         </Field>
 
-        <Field label="招聘名称" required error={errors.title} hint="1～100 字">
+        <Field label="招聘标题" required error={errors.title} hint="1～100 字">
           <Input
             value={form.title}
             onChange={(e) => set('title', e.target.value)}
@@ -148,9 +159,9 @@ export function JobFormPage() {
           />
         </Field>
 
-        <Field label="相关标签" required error={errors.tags} hint="可多选，用于招聘筛选">
+        <Field label="相关标签" required error={errors.tags} hint="可多选，用于筛选">
           <div className="flex flex-wrap gap-2">
-            {(tags.data ?? []).map((t) => (
+            {(tagList.data ?? []).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -165,8 +176,8 @@ export function JobFormPage() {
                 {t.name}
               </button>
             ))}
-            {tags.loading && <span className="text-xs text-muted">加载标签中…</span>}
-            {!tags.loading && (tags.data ?? []).length === 0 && (
+            {tagList.loading && <span className="text-xs text-muted">加载标签中…</span>}
+            {!tagList.loading && (tagList.data ?? []).length === 0 && (
               <span className="text-xs text-muted">暂无可用标签，请联系管理员。</span>
             )}
           </div>
@@ -194,12 +205,12 @@ export function JobFormPage() {
         <Field
           label="补充说明（选填）"
           error={errors.note}
-          hint={`最多 ${LIMITS.note} 字，展示在招聘详情`}
+          hint={`最多 ${LIMITS.note} 字`}
         >
           <Textarea
             value={form.note}
             onChange={(e) => set('note', e.target.value)}
-            placeholder="如：面试安排、组队偏好、联系方式等补充信息"
+            placeholder="如：面试安排、组队偏好、联系方式等"
             invalid={!!errors.note}
             className="min-h-[100px]"
             maxLength={LIMITS.note}
@@ -208,6 +219,35 @@ export function JobFormPage() {
             {form.note.length}/{LIMITS.note}
           </div>
         </Field>
+
+        {isEdit
+          ? existing?.announcementId && <LinkedAnnouncement id={existing.announcementId} />
+          : (
+            <Field
+              label="关联公告（选填）"
+              error={errors.announcementId}
+              hint="公告详情页会列出该公告下的招聘；发布后不可修改"
+            >
+              <Select
+                value={form.announcementId ?? ''}
+                onChange={(e) => set('announcementId', e.target.value ? Number(e.target.value) : null)}
+                invalid={!!errors.announcementId}
+                disabled={announcements.loading}
+              >
+                <option value="">
+                  {announcements.loading ? '正在加载公告…' : '不关联公告'}
+                </option>
+                {(announcements.data ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}（{formatDate(a.eventAt)}）
+                  </option>
+                ))}
+              </Select>
+              {announcements.error && (
+                <p className="text-xs text-danger">公告加载失败，可暂不关联。</p>
+              )}
+            </Field>
+          )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="人数上限" required error={errors.maxHeadcount} hint={`1–${LIMITS.headcount} 人`}>
@@ -251,5 +291,27 @@ export function JobFormPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** 编辑页只读展示发布时选择的公告；关联由后端保留，不接受修改 */
+function LinkedAnnouncement({ id }: { id: string }) {
+  const { data, loading, error } = useAsync(() => repo.announcements.detail(id), [id]);
+
+  return (
+    <Field label="关联公告" hint="关联在发布时确定，不可修改">
+      {loading ? (
+        <p className="text-sm text-muted">加载关联公告…</p>
+      ) : error || !data ? (
+        <p className="text-sm text-muted">关联公告已不可查看</p>
+      ) : (
+        <Link
+          to={`/announcements/${data.id}`}
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          {data.title}
+        </Link>
+      )}
+    </Field>
   );
 }

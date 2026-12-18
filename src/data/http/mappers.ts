@@ -4,6 +4,8 @@ import type {
   AnnouncementTimeKind,
   Application,
   ApplicationStatus,
+  AvatarInfo,
+  AvatarType,
   ClaimedSubmission,
   Conversation,
   Job,
@@ -37,10 +39,13 @@ function mapRole(v: unknown): UserRole {
 }
 
 export function mapPublicUser(v: Json | undefined): PublicUser {
+  const uid = str(v?.uid);
+  const cancelled = uid === '';
   return {
-    id: str(v?.uid),
-    name: str(v?.nickname ?? v?.name ?? '未知用户'),
+    id: uid,
+    name: cancelled ? '已注销用户' : str(v?.nickname ?? v?.name ?? '未知用户'),
     role: mapRole(v?.role),
+    cancelled,
   };
 }
 
@@ -80,6 +85,24 @@ function mapTimeKind(v: unknown): AnnouncementTimeKind {
   return v === 'event' ? 'event' : 'deadline';
 }
 
+function mapAvatarType(v: unknown): AvatarType | null {
+  if (v === 'jpeg' || v === 'png' || v === 'webp') return v;
+  return null;
+}
+
+/** 本人资料里的 avatar 元数据；未上传或字段不完整时按默认头像处理 */
+export function mapAvatar(v: unknown): AvatarInfo | null {
+  const raw = v as Json | null | undefined;
+  if (!raw) return null;
+  const type = mapAvatarType(raw.type);
+  if (!type) return null;
+  return {
+    type,
+    size: Number(raw.size ?? 0),
+    updatedAt: str(raw.updated_at),
+  };
+}
+
 function mapTags(v: unknown): Tag[] {
   if (!Array.isArray(v)) return [];
   return v.map((t) => ({ id: Number((t as Json)?.id ?? 0), name: str((t as Json)?.name) }));
@@ -103,6 +126,7 @@ export function mapUser(raw: Json): User {
     isAdmin: raw.is_admin === true,
     email: raw.email == null ? undefined : str(raw.email),
     privacyConsented: raw.privacy_consented === true,
+    avatar: mapAvatar(raw.avatar),
     emailNotifyEnabled: raw.email_notify_enabled === true,
   };
 }
@@ -115,6 +139,7 @@ export function mapRecruitmentSummary(raw: Json): Job {
     title: str(raw.title),
     description: '',
     note: null,
+    announcementId: null,
     tags: mapTags(raw.tags),
     minHeadcount: raw.min_headcount == null ? null : Number(raw.min_headcount),
     maxHeadcount: Number(raw.max_headcount ?? 0),
@@ -149,6 +174,7 @@ export function mapRecruitmentDetail(raw: Json): Job {
     ...summary,
     description: str(raw.description),
     note: raw.note == null || str(raw.note) === '' ? null : str(raw.note),
+    announcementId: raw.announcement_id == null ? null : str(raw.announcement_id),
     myApplicationStatus: myApplication ? mapApplicationStatus(myApplication.status) : null,
     applicationCount,
     applicationCounts,
@@ -182,8 +208,9 @@ export function mapApplication(raw: Json): Application {
     applicant: {
       id: str(applicant?.uid),
       // 发布者可见 applicant.name（后端按业务关系裁剪），申请人自己是 nickname
-      name: str(applicant?.name ?? applicant?.nickname ?? '未知用户'),
+      name: str(applicant?.uid) === '' ? '已注销用户' : str(applicant?.name ?? applicant?.nickname ?? '未知用户'),
       role: mapRole(applicant?.role),
+      cancelled: str(applicant?.uid) === '',
     },
     resume: mappedResume,
     note: raw.note == null ? undefined : str(raw.note),
@@ -209,8 +236,6 @@ export function mapAnnouncement(raw: Json): Announcement {
     timeKind: mapTimeKind(raw.time_kind),
     eventAt: str(raw.event_at),
     linkUrl: raw.link_url == null || raw.link_url === '' ? null : str(raw.link_url),
-    recruitmentId: raw.recruitment_id == null ? null : str(raw.recruitment_id),
-    recruitmentAvailable: raw.recruitment_available === true,
     author: mapPublicUser(raw.author as Json | undefined),
     createdAt: str(raw.created_at),
     updatedAt: str(raw.updated_at),
@@ -300,6 +325,7 @@ export function mapPeerProfile(raw: Json): PeerProfile {
 
 const NOTIFICATION_TYPES: Record<string, NotificationType> = {
   anonymous_withdrawal: 'anonymous_withdrawal',
+  anonymous_acceptance_invalidated: 'anonymous_acceptance_invalidated',
   application_submitted: 'application_submitted',
   application_accepted: 'application_accepted',
   application_rejected: 'application_rejected',

@@ -11,6 +11,8 @@ export interface CreateJobInput {
   minHeadcount: number | null;
   maxHeadcount: number | null;
   deadline: string;
+  /** 发布时可选一条已发布公告；编辑时后端不接受该字段 */
+  announcementId: number | null;
 }
 
 export interface AnnouncementInput {
@@ -19,11 +21,10 @@ export interface AnnouncementInput {
   timeKind: AnnouncementTimeKind;
   eventAt: string;
   linkUrl: string;
-  recruitmentId: number | null;
 }
 
-/** 普通用户投稿：不能关联招聘，其余字段与公告一致 */
-export type SubmissionInput = Omit<AnnouncementInput, 'recruitmentId'>;
+/** 普通用户投稿：字段与公告一致，关联由招聘一侧建立 */
+export type SubmissionInput = AnnouncementInput;
 
 /** 登录：password 与 code 恰好提供一种（后端二选一） */
 export interface LoginInput {
@@ -45,7 +46,9 @@ export interface RegisterInput {
 export type FieldErrors<T> = Partial<Record<keyof T | 'form', string>>;
 
 const ACCEPTED_EXT = ['.pdf', '.doc', '.docx'];
+const AVATAR_ACCEPTED_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MiB
+export const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2 MiB
 export const MAX_DEADLINE_AHEAD_MS = 365 * 24 * 60 * 60 * 1000; // 截止时间不得晚于当前时间一年
 
 export const LIMITS = {
@@ -90,6 +93,14 @@ export function validateResumeFile(file: File): string | null {
   return null;
 }
 
+/** 头像文件：仅 JPG / PNG / WebP，非空且不超过 2 MiB；服务端还会校验文件特征 */
+export function validateAvatarFile(file: File): string | null {
+  if (!AVATAR_ACCEPTED_EXT.includes(extOf(file.name))) return '头像仅支持 JPG / PNG / WebP 格式';
+  if (file.size === 0) return '头像文件不能为空';
+  if (file.size > MAX_AVATAR_SIZE) return '头像不得超过 2 MB';
+  return null;
+}
+
 export function validateNote(note: string): string | null {
   if (note.trim().length > LIMITS.note) return `补充说明不超过 ${LIMITS.note} 字`;
   return null;
@@ -124,11 +135,11 @@ export function validateJobForm(input: CreateJobInput): FieldErrors<CreateJobInp
   if (!input.tags || input.tags.length === 0) errors.tags = '请至少选择一个相关标签';
 
   if (input.maxHeadcount == null) {
-    errors.maxHeadcount = '请输入计划招募人数';
+    errors.maxHeadcount = '请输入人数上限';
   } else if (!Number.isInteger(input.maxHeadcount) || input.maxHeadcount < 1) {
-    errors.maxHeadcount = '计划招募人数至少为 1';
+    errors.maxHeadcount = '人数上限至少为 1';
   } else if (input.maxHeadcount > LIMITS.headcount) {
-    errors.maxHeadcount = `计划招募人数不超过 ${LIMITS.headcount} 人`;
+    errors.maxHeadcount = `人数上限不超过 ${LIMITS.headcount} 人`;
   }
 
   if (input.minHeadcount != null) {
@@ -143,6 +154,10 @@ export function validateJobForm(input: CreateJobInput): FieldErrors<CreateJobInp
   else if (new Date(input.deadline).getTime() <= Date.now()) errors.deadline = '截止时间须晚于当前时间';
   else if (new Date(input.deadline).getTime() > Date.now() + MAX_DEADLINE_AHEAD_MS)
     errors.deadline = '截止时间不能晚于当前时间一年';
+
+  if (input.announcementId != null && (!Number.isInteger(input.announcementId) || input.announcementId <= 0)) {
+    errors.announcementId = '关联公告不合法';
+  }
 
   return errors;
 }
@@ -174,14 +189,10 @@ function validateAnnouncementFields(input: AnnouncementInput | SubmissionInput):
 
 /** 公告发布表单校验 */
 export function validateAnnouncementForm(input: AnnouncementInput): FieldErrors<AnnouncementInput> {
-  const errors = validateAnnouncementFields(input);
-  if (input.recruitmentId != null && (!Number.isInteger(input.recruitmentId) || input.recruitmentId <= 0)) {
-    errors.recruitmentId = '关联招聘 ID 不合法';
-  }
-  return errors;
+  return validateAnnouncementFields(input);
 }
 
-/** 普通用户投稿表单校验（不能关联招聘） */
+/** 普通用户投稿表单校验 */
 export function validateSubmissionForm(input: SubmissionInput): FieldErrors<SubmissionInput> {
   return validateAnnouncementFields(input) as FieldErrors<SubmissionInput>;
 }

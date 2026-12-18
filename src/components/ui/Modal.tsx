@@ -1,7 +1,30 @@
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+
+/**
+ * 全局滚动锁：同一时刻可能有多个 Modal 叠加（例如审核详情上再打开驳回弹窗）。
+ * 每层只记账，最后一个关闭时才恢复 body 原值，避免后关闭的弹窗把 `hidden` 写回。
+ */
+let lockCount = 0;
+let originalOverflow = '';
+
+function lockBodyScroll() {
+  if (lockCount === 0) {
+    originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  lockCount += 1;
+}
+
+function unlockBodyScroll() {
+  if (lockCount === 0) return;
+  lockCount -= 1;
+  if (lockCount === 0) {
+    document.body.style.overflow = originalOverflow;
+  }
+}
 
 interface ModalProps {
   open: boolean;
@@ -25,17 +48,22 @@ export function Modal({
   width = 'max-w-lg',
   bodyClassName = 'max-h-[70vh] overflow-y-auto px-6 py-5',
 }: ModalProps) {
+  // onClose 常以内联箭头函数传入：用 ref 保持最新值，避免它变化时反复加锁/解锁
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
     return () => {
       window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlockBodyScroll();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

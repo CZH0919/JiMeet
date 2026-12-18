@@ -54,6 +54,10 @@ export interface AuthRepository {
   updateProfile(input: { nickname: string }): Promise<User>;
   /** 仅在用户主动确认个人信息处理告知后调用 */
   confirmPrivacyConsent(): Promise<User>;
+  /** 上传或整体替换本人头像（multipart，单文件 avatar） */
+  uploadAvatar(file: File): Promise<User>;
+  /** 删除本人头像，恢复默认展示；未上传时幂等 */
+  removeAvatar(): Promise<User>;
   /** 注销本人账号：成功后原会话与各设备会话立即失效 */
   cancelAccount(): Promise<void>;
 }
@@ -143,6 +147,8 @@ export interface ContactSource {
 export interface UserRepository {
   /** 对方主页：只含公开资料与聊天入口；首次联系须提供来源 */
   getPeer(uid: string, source?: ContactSource): Promise<PeerProfile>;
+  /** 头像图片地址；未上传返回 404，展示组件回退默认头像 */
+  avatarUrl(uid: string): string;
 }
 
 /** 聊天页面读取会话和收发消息的仓储接口。 */

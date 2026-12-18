@@ -40,19 +40,17 @@ export function AdminPage() {
   const setTab = (next: Tab) => setParams(next === 'jobs' ? {} : { tab: next }, { replace: true });
 
   const tabs: { key: Tab; label: string; badge?: number }[] = [
-    { key: 'jobs', label: '招聘治理' },
-    { key: 'announcements', label: '公告治理' },
+    { key: 'jobs', label: '招聘管理' },
+    { key: 'announcements', label: '公告管理' },
     { key: 'review', label: '公告审核', badge: pending.count },
   ];
 
   return (
     <div className="page-shell py-8 sm:py-10">
       <h1 className="flex items-center gap-2 text-xl font-bold text-ink">
-        <ShieldAlert size={20} className="text-danger" /> 内容治理后台
+        <ShieldAlert size={20} className="text-danger" /> 内容管理
       </h1>
-      <p className="mt-1 text-sm text-ink2">
-        删除需填写原因并记入审计日志；不读取申请、简历与聊天内容。
-      </p>
+      <p className="mt-1 text-sm text-ink2">删除内容需填写原因，操作会记录审计日志。</p>
 
       <div className="mt-6 flex gap-1 border-b border-line">
         {tabs.map((t) => (
@@ -142,7 +140,8 @@ function JobsGovernPanel() {
                         <TagTag key={t.id} tag={t} />
                       ))}
                       <span className="text-xs text-ink2">
-                        发布者 {job.publisher.name}（{ROLE_LABEL[job.publisher.role]}）
+                        发布者 {job.publisher.name}
+                        {!job.publisher.cancelled && `（${ROLE_LABEL[job.publisher.role]}）`}
                       </span>
                     </div>
                   </div>
@@ -207,8 +206,8 @@ function AnnouncementsGovernPanel() {
                       {a.title}
                     </Link>
                     <p className="text-xs text-ink2">
-                      {TIME_KIND_LABEL[a.timeKind]} {formatDateTime(a.eventAt)} · 发布者 {a.author.name}（
-                      {ROLE_LABEL[a.author.role]}）
+                      {TIME_KIND_LABEL[a.timeKind]} {formatDateTime(a.eventAt)} · 发布者 {a.author.name}
+                      {!a.author.cancelled && `（${ROLE_LABEL[a.author.role]}）`}
                     </p>
                   </div>
                   <Button
@@ -216,7 +215,7 @@ function AnnouncementsGovernPanel() {
                     variant="danger"
                     onClick={() => setTarget({ kind: 'announcements', id: a.id, title: a.title })}
                   >
-                    <Trash2 size={14} /> 下架
+                    <Trash2 size={14} /> 删除
                   </Button>
                 </div>
               ))}
@@ -263,7 +262,7 @@ function GovernDeleteModal({
     try {
       if (target.kind === 'jobs') await repo.admin.governRemoveJob(target.id, reason);
       else await repo.announcements.governRemove(target.id, reason);
-      toast.success('已删除不合规内容并通知发布者');
+      toast.success('已删除并通知发布者');
       close();
       onDone();
     } catch (e) {
@@ -276,7 +275,7 @@ function GovernDeleteModal({
   return (
     <Modal
       open={!!target}
-      title={target?.kind === 'jobs' ? '治理删除招聘' : '治理下架公告'}
+      title={target?.kind === 'jobs' ? '删除招聘' : '删除公告'}
       onClose={close}
       footer={
         <>
@@ -291,8 +290,8 @@ function GovernDeleteModal({
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm leading-relaxed text-ink2">
-          删除「{target?.title}」并通知发布者，原因将写入审计日志
-          {target?.kind === 'jobs' && '；相关处理中/已接受的申请会转为已失效'}。
+          删除「{target?.title}」并通知发布者，原因将写入审计日志。
+          {target?.kind === 'jobs' && ' 相关处理中或已接受的申请会变为已失效。'}
         </p>
         <Field error={reasonErr ?? undefined} hint="1～500 字">
           <Textarea
@@ -394,7 +393,7 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
     <>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-ink2">
-          {list.data ? `待审 ${list.data.total} 条` : '加载中…'} · 按提交时间正序，超过 24 小时的优先
+          {list.data ? `待审 ${list.data.total} 条` : '加载中…'} · 超过 24 小时的优先
         </p>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="secondary" onClick={refresh}>
@@ -404,9 +403,7 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
       </div>
 
       <div className="mt-4">
-        <InfoBanner>
-          先领取后处理（15 分钟）；通过即按原文发布，驳回需填写理由。
-        </InfoBanner>
+        <InfoBanner>领取后 15 分钟内处理；通过即按原文发布，驳回需填写理由。</InfoBanner>
       </div>
 
       <div className="mt-4">
@@ -450,7 +447,8 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
                         )}
                       </div>
                       <p className="text-xs text-ink2">
-                        投稿人 {row.submitter.name}（{ROLE_LABEL[row.submitter.role]}） · 提交于{' '}
+                        投稿人 {row.submitter.name}
+                        {!row.submitter.cancelled && `（${ROLE_LABEL[row.submitter.role]}）`} · 提交于{' '}
                         {formatDateTime(row.submittedAt)} · {TIME_KIND_LABEL[row.timeKind]}{' '}
                         {formatDateTime(row.eventAt)}
                       </p>
@@ -533,7 +531,7 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
               {active.row.content}
             </p>
             <p className="text-xs leading-relaxed text-muted">
-              通过后按原文发布，署名为审核管理员；如需修改内容请驳回并说明原因。
+              通过后按原文发布，署名为审核管理员；如需修改请驳回并说明原因。
             </p>
           </div>
         )}
@@ -580,7 +578,7 @@ function RejectSubmissionModal({
     setBusy(true);
     try {
       await repo.announcements.rejectSubmission(target.row.id, target.claim.claimId, reason);
-      toast.success('已驳回投稿，投稿人会收到含理由的站内通知');
+      toast.success('已驳回投稿，投稿人会收到含理由的通知');
       setReason('');
       onDone();
     } catch (e) {
@@ -613,7 +611,7 @@ function RejectSubmissionModal({
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm leading-relaxed text-ink2">
-          驳回「{target?.row.title}」，理由会随站内通知发送给投稿人。
+          驳回「{target?.row.title}」，理由会随通知发送给投稿人。
         </p>
         <Field label="驳回理由" required error={err ?? undefined} hint="1～500 字">
           <Textarea

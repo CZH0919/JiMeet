@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 
 const RULES = [
-  '仅限竞赛 / 活动类专业信息，不发布与招聘无关的广告或闲聊。',
-  '普通用户提交后进入管理员待审池，需经管理员审核后才能公开。',
-  '管理员预计在 24 小时内处理；超过 24 小时未处理的投稿会优先处理。',
-  '每日最多投稿 5 条，同时待审最多 5 条；投稿提交后不能改稿、撤回。',
+  '仅限竞赛与活动信息，不发布广告或与校园活动无关的内容。',
+  '投稿经管理员审核后公开展示。',
+  '管理员一般在 24 小时内处理；超时投稿会优先处理。',
+  '每日最多投稿 5 条，同时待审最多 5 条；提交后不可修改或撤回。',
 ];
 
 /**
@@ -40,7 +40,7 @@ export function PublishAnnouncementButton({ className }: { className?: string })
 
       <Modal
         open={rulesOpen}
-        title="公告投稿规则"
+        title="投稿规则"
         description="请先了解投稿要求，确认后进入投稿表单。"
         onClose={() => setRulesOpen(false)}
         footer={
