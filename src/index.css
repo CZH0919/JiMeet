@@ -7,10 +7,10 @@
  * 这样 `bg-primary/10`、`border-danger/25` 等透明度修饰符才可用。
  */
 :root {
-  /* 品牌色：参考新 UI 稿的浅色卡片风格 */
-  --rgb-primary: 47 107 255;
-  --rgb-primary-hover: 31 86 224;
-  --rgb-primary-soft: 236 242 255;
+  /* 品牌色：学院深海蓝 + 冰蓝渐变体系（对照新版 UI 视觉规范） */
+  --rgb-primary: 30 58 138;
+  --rgb-primary-hover: 23 45 107;
+  --rgb-primary-soft: 239 246 255;
 
   --rgb-success: 18 157 97;
   --rgb-success-soft: 231 248 239;
@@ -18,22 +18,22 @@
   --rgb-warning-soft: 253 243 227;
   --rgb-danger: 224 72 60;
   --rgb-danger-soft: 253 238 236;
-  --rgb-muted: 152 162 179;
-  --rgb-muted-soft: 242 245 250;
+  --rgb-muted: 138 152 174;
+  --rgb-muted-soft: 241 245 251;
 
-  --rgb-page: 245 248 253;
+  --rgb-page: 244 248 255;
   --rgb-surface: 255 255 255;
-  --rgb-line: 232 237 246;
-  --rgb-ink: 27 34 49;
-  --rgb-ink2: 103 113 127;
+  --rgb-line: 214 229 247;
+  --rgb-ink: 24 35 56;
+  --rgb-ink2: 92 108 130;
 
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius-xl: 24px;
 
-  --shadow-card: 0 14px 36px -22px rgba(31, 64, 124, 0.35), 0 1px 2px rgba(31, 64, 124, 0.04);
-  --shadow-pop: 0 26px 64px -24px rgba(31, 64, 124, 0.4), 0 2px 8px rgba(31, 64, 124, 0.06);
+  --shadow-card: 0 14px 36px -22px rgba(24, 54, 118, 0.32), 0 1px 3px rgba(24, 54, 118, 0.05);
+  --shadow-pop: 0 26px 64px -24px rgba(24, 54, 118, 0.38), 0 2px 10px rgba(24, 54, 118, 0.08);
 
   --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
 }
@@ -45,20 +45,17 @@ body,
 }
 
 /*
- * 站内页面共用一张浅色背景图（public/images/bg-campus.jpg）：
- * 固定不随页面切换/滚动，避免每次跳转都换一种底色显得花哨。
- * 上面叠白纱与品牌色光晕，保证白色卡片与正文的对比度。
+ * 站内页面共用新版蓝调线稿校园 + 流线波浪背景图（public/images/bg-campus.jpg）。
+ * 通过降低白纱透明度保留建筑与流线质感，再由各路由容器叠加细微氛围光晕区分页面。
  */
 body {
   margin: 0;
   background-color: rgb(var(--rgb-page));
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.34) 32%, rgba(255, 255, 255, 0.52) 100%),
-    radial-gradient(1200px 620px at 12% -12%, rgba(47, 107, 255, 0.1), transparent 62%),
-    radial-gradient(900px 520px at 96% 2%, rgba(122, 173, 255, 0.12), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(244, 248, 255, 0.1) 42%, rgba(244, 248, 255, 0.22) 100%),
     url('/images/bg-campus.jpg');
-  background-size: auto, auto, auto, cover;
-  background-position: center, center, center, center bottom;
+  background-size: auto, cover;
+  background-position: center, center bottom;
   background-repeat: no-repeat;
   background-attachment: fixed;
   color: rgb(var(--rgb-ink));
@@ -68,8 +65,42 @@ body {
 }
 
 /*
+ * 各频道在统一底图上叠一层轻微差异化的冷蓝光晕与构图重心，
+ * 让「首页公告 / 招聘 / 个人中心 / 消息 / 管理」同属一套视觉体系又略有区分。
+ */
+.bg-scene-home {
+  background-image:
+    radial-gradient(960px 480px at 88% 4%, rgba(86, 165, 248, 0.14), transparent 62%),
+    radial-gradient(760px 420px at 8% 18%, rgba(147, 197, 253, 0.12), transparent 60%);
+}
+
+.bg-scene-jobs {
+  background-image:
+    radial-gradient(1040px 520px at 14% 2%, rgba(78, 155, 245, 0.15), transparent 60%),
+    radial-gradient(820px 460px at 92% 28%, rgba(30, 58, 138, 0.07), transparent 62%);
+}
+
+.bg-scene-profile {
+  background-image:
+    radial-gradient(900px 460px at 50% -6%, rgba(147, 197, 253, 0.16), transparent 60%),
+    radial-gradient(720px 420px at 94% 12%, rgba(86, 165, 248, 0.11), transparent 58%);
+}
+
+.bg-scene-chat {
+  background-image:
+    radial-gradient(860px 480px at 18% 8%, rgba(96, 165, 250, 0.12), transparent 62%),
+    radial-gradient(860px 480px at 86% 12%, rgba(191, 219, 254, 0.18), transparent 60%);
+}
+
+.bg-scene-admin {
+  background-image:
+    radial-gradient(920px 440px at 50% 0%, rgba(59, 130, 246, 0.1), transparent 60%),
+    radial-gradient(640px 360px at 90% 8%, rgba(30, 58, 138, 0.08), transparent 58%);
+}
+
+/*
  * 登录页专用背景（public/images/login-bg.jpg）。
- * 绘制稿里已经有「济遇」品牌字与校园插画，页面内只保留表单卡片，不再重复大标题。
+ * 窄屏改用新版蓝调线稿校园背景，保持整站视觉一致。
  */
 .login-bg {
   background-color: #eef4fc;
@@ -80,14 +111,12 @@ body {
   background-attachment: fixed;
 }
 
-/*
- * 窄屏时 16:9 的绘制稿被裁得很窄，会露出半截标题字；
- * 与登录页布局的 xl 断点保持一致，1280px 以下改用无文字的浅色纹理图，卡片周围留白更干净。
- */
 @media (max-width: 1279px) {
   .login-bg {
-    background-image: url('/images/bg-soft.jpg');
-    background-position: center center;
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(244, 248, 255, 0.25) 100%),
+      url('/images/bg-campus.jpg');
+    background-position: center bottom;
   }
 }
 
@@ -96,7 +125,7 @@ body {
 }
 
 ::selection {
-  background: rgba(47, 107, 255, 0.16);
+  background: rgba(30, 58, 138, 0.16);
 }
 
 /*
@@ -120,11 +149,11 @@ input[type='password']::-webkit-strong-password-auto-fill-button {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d7deea;
+  background: #c7d9f0;
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #c3ccdb;
+  background: #9dbce6;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -136,17 +165,37 @@ input[type='password']::-webkit-strong-password-auto-fill-button {
     @apply mx-auto w-full max-w-[1120px] px-4 sm:px-6;
   }
 
-  /* 白色卡片：新 UI 的主要容器 */
+  /* 白色毛玻璃卡片：新版 UI 的主要容器 */
   .panel {
-    @apply rounded-lg border border-line bg-surface shadow-card;
+    @apply rounded-lg border border-line bg-surface/95 shadow-card backdrop-blur-[2px];
   }
 
-  /* 表格化的列表行：白底 + 描边 + 悬停浮起 */
+  /* 浅蓝渐变统计/强调卡片 */
+  .panel-tint {
+    @apply rounded-lg border border-[#93C5FD] bg-gradient-to-br from-white via-[#F7FAFF] to-[#EAF3FF] shadow-card;
+  }
+
+  /* 主操作渐变按钮（天蓝 → 学院深海蓝） */
+  .btn-gradient {
+    background-image: linear-gradient(135deg, #58a6f8 0%, #2b64c8 55%, #1e3a8a 100%);
+    box-shadow: 0 8px 20px -8px rgba(30, 58, 138, 0.55);
+  }
+  .btn-gradient:hover:not(:disabled) {
+    background-image: linear-gradient(135deg, #4797f2 0%, #2355b3 55%, #172d6b 100%);
+    box-shadow: 0 10px 24px -8px rgba(30, 58, 138, 0.65);
+  }
+
+  /* 表格化的列表行：白底 + 描边 + 悬停浅蓝浮起 */
   .list-row {
     @apply rounded-md border border-line bg-surface transition-all duration-200;
   }
   .list-row:hover {
-    @apply border-primary/30 shadow-card;
+    @apply border-[#93C5FD] shadow-card;
+  }
+
+  /* 顶部蓝色渐变 Banner 通用底色 */
+  .page-banner-bg {
+    background-image: linear-gradient(100deg, #59a7f8 0%, #8fc5fc 52%, #dceeff 100%);
   }
 }
 
@@ -269,4 +318,3 @@ input[type='password']::-webkit-strong-password-auto-fill-button {
     padding: 24px 18px 28px;
   }
 }
-

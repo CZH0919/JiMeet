@@ -26,7 +26,7 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
   if (pages <= 1) return null;
 
   const btn =
-    'flex h-9 min-w-9 items-center justify-center rounded-md border border-line bg-surface px-3 text-sm text-ink2 transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-ink2';
+    'flex h-9 min-w-9 items-center justify-center rounded-md border border-line bg-surface px-3 text-sm text-ink2 transition-colors hover:border-[#93C5FD] hover:bg-primary-soft/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-surface disabled:hover:text-ink2';
 
   return (
     <nav className="mt-8 flex flex-wrap items-center justify-center gap-2" aria-label="分页">
@@ -45,10 +45,10 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
             aria-current={item === page ? 'page' : undefined}
             onClick={() => onChange(item)}
             className={clsx(
-              'flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-sm transition-colors',
+              'flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-sm transition-all',
               item === page
-                ? 'border-primary bg-primary font-medium text-white'
-                : 'border-line bg-surface text-ink2 hover:border-primary/40 hover:text-primary',
+                ? 'btn-gradient border-transparent font-medium text-white'
+                : 'border-line bg-surface text-ink2 hover:border-[#93C5FD] hover:bg-primary-soft/50 hover:text-primary',
             )}
           >
             {item}

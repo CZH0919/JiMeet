@@ -17,14 +17,17 @@ export function QuotaProgress({ accepted, total, showLabel = true }: QuotaProgre
       {showLabel && (
         <div className="flex items-center justify-between text-xs">
           <span className="text-ink2">已接受</span>
-          <span className={clsx('font-medium', full ? 'text-warning' : 'text-ink')}>
+          <span className={clsx('font-medium', full ? 'text-warning' : 'text-primary')}>
             {accepted} / {safeTotal || '—'}
           </span>
         </div>
       )}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted-soft">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary-soft">
         <div
-          className={clsx('h-full rounded-full transition-all', full ? 'bg-warning' : 'bg-primary')}
+          className={clsx(
+            'h-full rounded-full transition-all',
+            full ? 'bg-warning' : 'bg-gradient-to-r from-[#58A6F8] to-[#1E3A8A]',
+          )}
           style={{ width: `${Math.round(ratio * 100)}%` }}
         />
       </div>

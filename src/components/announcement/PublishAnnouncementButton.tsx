@@ -1,6 +1,7 @@
 import { PenLine } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { clsx } from 'clsx';
 import { useSession } from '@/stores/session';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -32,7 +33,7 @@ export function PublishAnnouncementButton({ className }: { className?: string })
     <>
       <Button
         size="sm"
-        className={className}
+        className={clsx('rounded-full border border-white/40 px-4', className)}
         onClick={() => (user.isAdmin ? start() : setRulesOpen(true))}
       >
         <PenLine size={15} /> 发布公告

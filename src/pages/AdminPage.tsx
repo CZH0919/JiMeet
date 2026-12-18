@@ -14,6 +14,7 @@ import { validateModerationReason, validateRejectReason } from '@/domain/validat
 import { JobStatusBadge } from '@/components/ui/StatusBadge';
 import { JobTypeTag, TagTag } from '@/components/job/JobTypeTag';
 import { Button } from '@/components/ui/Button';
+import { PageBanner } from '@/components/ui/PageBanner';
 import { Field, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState, ErrorState, InfoBanner, PageLoader } from '@/components/ui/Feedback';
@@ -47,40 +48,48 @@ export function AdminPage() {
 
   return (
     <div className="page-shell py-8 sm:py-10">
-      <h1 className="flex items-center gap-2 text-xl font-bold text-ink">
-        <ShieldAlert size={20} className="text-danger" /> 内容管理
-      </h1>
-      <p className="mt-1 text-sm text-ink2">删除内容需填写原因，操作会记录审计日志。</p>
+      <section className="panel overflow-hidden">
+        <PageBanner
+          variant="mesh"
+          title={
+            <span className="flex items-center gap-2">
+              <ShieldAlert size={22} className="text-danger" />
+              <span>内容管理</span>
+            </span>
+          }
+          subtitle="删除内容需填写原因，操作会记录审计日志"
+        />
 
-      <div className="mt-6 flex gap-1 border-b border-line">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={clsx(
-              '-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm transition-colors',
-              tab === t.key
-                ? 'border-danger font-medium text-danger'
-                : 'border-transparent text-ink2 hover:text-ink',
-            )}
-          >
-            {t.label}
-            {!!t.badge && t.badge > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
-                {t.badge > 99 ? '99+' : t.badge}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+        <div className="flex flex-wrap gap-1 border-b border-line px-5 pt-1 sm:px-7">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={clsx(
+                '-mb-px flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm transition-colors',
+                tab === t.key
+                  ? 'border-danger font-semibold text-danger'
+                  : 'border-transparent text-ink2 hover:text-primary',
+              )}
+            >
+              {t.label}
+              {!!t.badge && t.badge > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
+                  {t.badge > 99 ? '99+' : t.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
 
-      <div className="mt-5">
-        {tab === 'jobs' && <JobsGovernPanel />}
-        {tab === 'announcements' && <AnnouncementsGovernPanel />}
-        {tab === 'review' && user && (
-          <PendingReviewPanel userId={user.id} onChanged={() => void pending.refresh()} />
-        )}
-      </div>
+        <div className="px-6 py-6 sm:px-7">
+          {tab === 'jobs' && <JobsGovernPanel />}
+          {tab === 'announcements' && <AnnouncementsGovernPanel />}
+          {tab === 'review' && user && (
+            <PendingReviewPanel userId={user.id} onChanged={() => void pending.refresh()} />
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -109,7 +118,7 @@ function JobsGovernPanel() {
               setPage(1);
             }}
             placeholder="搜索招聘标题或描述"
-            className="w-full rounded-full border border-line bg-surface py-2 pl-10 pr-4 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+            className="w-full rounded-full border border-[#BFDBFE] bg-surface py-2 pl-10 pr-4 text-sm focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
           />
         </div>
         <p className="text-sm text-ink2">{jobs.data ? `共 ${jobs.data.total} 条` : '加载中…'}</p>
@@ -126,7 +135,10 @@ function JobsGovernPanel() {
           <>
             <div className="flex flex-col gap-3">
               {jobs.data.items.map((job) => (
-                <div key={job.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                <div
+                  key={job.id}
+                  className="list-row flex flex-col gap-3 border-l-[3px] border-l-primary px-5 py-4 sm:flex-row sm:items-center"
+                >
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link to={`/jobs/${job.id}`} className="text-sm font-semibold text-ink hover:text-primary">
@@ -180,7 +192,7 @@ function AnnouncementsGovernPanel() {
       <div className="flex items-center justify-between">
         <p className="text-sm text-ink2">{list.data ? `共 ${list.data.total} 条公告` : '加载中…'}</p>
         <Link to="/announcements/new">
-          <Button size="sm" variant="secondary">
+          <Button size="sm" variant="secondary" className="rounded-full">
             <FileText size={14} /> 发布公告
           </Button>
         </Link>
@@ -197,7 +209,10 @@ function AnnouncementsGovernPanel() {
           <>
             <div className="flex flex-col gap-3">
               {list.data.items.map((a) => (
-                <div key={a.id} className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                <div
+                  key={a.id}
+                  className="list-row flex flex-col gap-3 border-l-[3px] border-l-primary px-5 py-4 sm:flex-row sm:items-center"
+                >
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Link
                       to={`/announcements/${a.id}`}
@@ -396,7 +411,7 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
           {list.data ? `待审 ${list.data.total} 条` : '加载中…'} · 超过 24 小时的优先
         </p>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={refresh}>
+          <Button size="sm" variant="secondary" className="rounded-full" onClick={refresh}>
             <RefreshCw size={14} /> 刷新
           </Button>
         </div>
@@ -423,8 +438,10 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
                   <div
                     key={row.id}
                     className={clsx(
-                      'panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center',
-                      row.overdue && 'border-danger/35 bg-danger-soft/20',
+                      'list-row flex flex-col gap-3 border-l-[3px] px-5 py-4 sm:flex-row sm:items-center',
+                      row.overdue
+                        ? 'border-danger/35 border-l-danger bg-danger-soft/20'
+                        : 'border-l-primary',
                     )}
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -512,7 +529,7 @@ function PendingReviewPanel({ userId, onChanged }: { userId: string; onChanged: 
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold text-ink">{active.row.title}</h2>
-              <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
+              <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
                 {TIME_KIND_LABEL[active.row.timeKind]} {formatDateTime(active.row.eventAt)}
               </span>
               <ClaimCountdown until={active.claim.claimedUntil} />
@@ -647,7 +664,7 @@ function ClaimCountdown({ until }: { until: string }) {
   const mm = String(Math.floor(total / 60)).padStart(2, '0');
   const ss = String(total % 60).padStart(2, '0');
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-ink2">
+    <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
       <Clock3 size={12} /> 剩余 {mm}:{ss}
     </span>
   );

@@ -36,11 +36,11 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-surface">
+    <header className="sticky top-0 z-40 border-b border-line/90 bg-surface/90 backdrop-blur-md">
       <div className="page-shell flex h-[72px] items-center gap-2 sm:gap-4 lg:gap-8">
         <Logo />
 
-        <nav className="flex flex-1 items-center gap-2.5 overflow-x-auto sm:gap-5 lg:gap-7">
+        <nav className="flex flex-1 items-center gap-1.5 overflow-x-auto sm:gap-3 lg:gap-5">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -48,8 +48,10 @@ export function AppHeader() {
               end={item.end}
               className={({ isActive }) =>
                 clsx(
-                  'relative whitespace-nowrap py-2 text-[13px] transition-colors sm:text-[15px]',
-                  isActive ? 'font-semibold text-ink' : 'text-ink2 hover:text-ink',
+                  'relative whitespace-nowrap rounded-md px-2.5 py-2 text-[13px] transition-colors sm:px-3 sm:text-[15px]',
+                  isActive
+                    ? 'bg-primary-soft/80 font-semibold text-primary'
+                    : 'text-ink2 hover:bg-primary-soft/40 hover:text-primary',
                 )
               }
             >
@@ -65,7 +67,7 @@ export function AppHeader() {
                     </span>
                   )}
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 mx-auto h-[3px] w-5 rounded-full bg-primary" />
+                    <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-primary" />
                   )}
                 </>
               )}
@@ -77,7 +79,7 @@ export function AppHeader() {
           {user && (
             <Link
               to="/jobs/new"
-              className="hidden h-9 items-center gap-1 rounded-full bg-primary px-4 text-sm font-medium text-white shadow-[0_10px_24px_-14px_rgba(47,107,255,0.95)] transition-colors hover:bg-primary-hover sm:inline-flex"
+              className="btn-gradient hidden h-9 items-center gap-1 rounded-full px-4 text-sm font-medium text-white transition-all sm:inline-flex"
             >
               <Plus size={16} /> 发布招聘
             </Link>
@@ -91,7 +93,7 @@ export function AppHeader() {
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2 transition-colors hover:border-primary/30 sm:pr-2.5"
+                className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2 transition-colors hover:border-[#93C5FD] sm:pr-2.5"
                 aria-expanded={menuOpen}
                 aria-label="账号菜单"
               >
@@ -112,7 +114,7 @@ export function AppHeader() {
                     <div className="border-b border-line px-4 pb-3 pt-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-ink">{user.name}</span>
-                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] text-primary">
+                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">
                           {ROLE_LABEL[user.role]}
                         </span>
                         {user.isAdmin && (
@@ -127,7 +129,7 @@ export function AppHeader() {
                     <Link
                       to="/me"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-page"
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-primary-soft/50"
                     >
                       <UserRound size={16} /> 个人中心
                     </Link>
@@ -135,7 +137,7 @@ export function AppHeader() {
                     <Link
                       to="/privacy"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-page"
+                      className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink hover:bg-primary-soft/50"
                     >
                       <BookOpen size={16} /> 个人信息处理告知
                     </Link>
@@ -168,7 +170,7 @@ export function AppHeader() {
                     <div className="mt-1 border-t border-line pt-1">
                       <button
                         onClick={handleLogout}
-                        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink2 hover:bg-page hover:text-ink"
+                        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink2 hover:bg-primary-soft/50 hover:text-ink"
                       >
                         <LogOut size={16} /> 退出登录
                       </button>
@@ -189,7 +191,7 @@ export function AppHeader() {
           ) : (
             <Link
               to="/login"
-              className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:border-primary/40 hover:text-primary"
+              className="inline-flex h-9 items-center rounded-full border border-[#BFDBFE] bg-surface px-5 text-sm font-medium text-primary transition-colors hover:bg-primary-soft/60"
             >
               登录
             </Link>

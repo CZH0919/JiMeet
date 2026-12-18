@@ -10,6 +10,7 @@ import { formatDateTime, formatRelative } from '@/domain/format';
 import { APPLICATION_STATUS_LABEL, ROLE_LABEL } from '@/domain/labels';
 import { ApplicationStatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
+import { PageBanner } from '@/components/ui/PageBanner';
 import { Avatar } from '@/components/account/Avatar';
 import { EmptyState, ErrorState, InfoBanner, PageLoader } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
@@ -117,51 +118,52 @@ export function JobApplicationsPage() {
     <div className="page-shell py-8 sm:py-10">
       <Link
         to={`/jobs/${id}`}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-ink2 transition-colors hover:text-ink"
+        className="mb-4 inline-flex items-center gap-1 rounded-full border border-line bg-surface/85 px-3.5 py-1.5 text-sm text-ink2 transition-colors hover:border-[#93C5FD] hover:text-primary"
       >
         <ArrowLeft size={15} /> 返回招聘详情
       </Link>
 
-      <div className="flex flex-col gap-3">
-        <h1 className="text-xl font-bold text-ink">申请管理</h1>
-        <p className="text-sm text-ink2">
-          「{jobData.title}」· 已接受 {jobData.acceptedCount} / {jobData.maxHeadcount}
-        </p>
-      </div>
+      <section className="panel overflow-hidden">
+        <PageBanner
+          variant="ribbons"
+          title="申请管理"
+          subtitle={`「${jobData.title}」· 已接受 ${jobData.acceptedCount} / ${jobData.maxHeadcount}`}
+        />
 
-      <div className="mt-4">
-        <InfoBanner>
-          确认与拒绝不可撤销，并通知申请人；暂留仅发布者可见。
-          {full && ' 当前已满员，无法再确认新的申请。'}
-        </InfoBanner>
-      </div>
+        <div className="px-6 py-6 sm:px-8">
+          <InfoBanner>
+            确认与拒绝不可撤销，并通知申请人；暂留仅发布者可见。
+            {full && ' 当前已满员，无法再确认新的申请。'}
+          </InfoBanner>
 
-      <div className="mt-5 flex flex-wrap items-center gap-1 border-b border-line pb-2">
-        {STATUS_TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setStatus(t.key)}
-            className={clsx(
-              'rounded-full px-3.5 py-1.5 text-sm transition-colors',
-              status === t.key
-                ? 'bg-primary-soft font-medium text-primary'
-                : 'text-ink2 hover:bg-muted-soft hover:text-ink',
+          <div className="mt-5 flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
+            {STATUS_TABS.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setStatus(t.key)}
+                className={clsx(
+                  'rounded-full px-3.5 py-1.5 text-sm transition-all',
+                  status === t.key
+                    ? 'btn-gradient font-medium text-white'
+                    : 'text-ink2 hover:bg-primary-soft/60 hover:text-primary',
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 flex flex-col gap-3">
+            {apps.data && apps.data.length === 0 ? (
+              <EmptyState title="该分类下暂无申请" />
+            ) : (
+              apps.data?.map((app) => (
+                <ApplicationRow key={app.id} app={app} onOpen={() => void openDetail(app)} />
+              ))
             )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 flex flex-col gap-3">
-        {apps.data && apps.data.length === 0 ? (
-          <EmptyState title="该分类下暂无申请" />
-        ) : (
-          apps.data?.map((app) => (
-            <ApplicationRow key={app.id} app={app} onOpen={() => void openDetail(app)} />
-          ))
-        )}
-      </div>
+          </div>
+        </div>
+      </section>
 
       <Modal
         open={!!detail || detailLoading}
@@ -286,7 +288,7 @@ function ApplicationRow({ app, onOpen }: { app: Application; onOpen: () => void 
   const held = app.publisherMark === 'hold';
 
   return (
-    <div className="panel flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+    <div className="list-row flex flex-col gap-3 border-l-[3px] border-l-primary px-5 py-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <Avatar uid={app.applicant.id || null} name={app.applicant.name} size="xs" />
@@ -301,7 +303,7 @@ function ApplicationRow({ app, onOpen }: { app: Application; onOpen: () => void 
             <span className="text-sm font-semibold text-ink">{app.applicant.name}</span>
           )}
           {!app.applicant.cancelled && (
-            <span className="rounded-full bg-muted-soft px-2 py-0.5 text-xs text-ink2">
+            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs text-primary">
               {ROLE_LABEL[app.applicant.role]}
             </span>
           )}
